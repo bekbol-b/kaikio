@@ -13,6 +13,11 @@ type Config struct {
 	PostgresUser string
 	PostgresPass string
 	PostgresDB   string
+
+	// PublicURL is the client site (kaikio.com); WebIndexURL is where the
+	// API fetches the app's index.html for booking pages with link previews.
+	PublicURL   string
+	WebIndexURL string
 }
 
 func Load() Config {
@@ -24,6 +29,8 @@ func Load() Config {
 		PostgresUser: getEnv("POSTGRES_USER", "kikioki"),
 		PostgresPass: getEnv("POSTGRES_PASSWORD", "kikioki"),
 		PostgresDB:   getEnv("POSTGRES_DB", "kikioki"),
+		PublicURL:    getEnv("PUBLIC_URL", "https://kaikio.com"),
+		WebIndexURL:  getEnv("WEB_INDEX_URL", "http://frontend:81/index.html"),
 	}
 }
 

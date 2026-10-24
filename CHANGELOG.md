@@ -19,6 +19,7 @@
 - Логотип «Кукушка» и иконки приложения, превью ссылок (og:image), кукушка на пустых экранах и в QR-коде.
 - API: `POST /api/master/bookings`, `GET /api/master/clients`, `GET /api/master/clients/{phone}`, `PUT /api/master/clients/{phone}/note`; в слотах дня — занятые и рабочие интервалы.
 - Staging: `docker-compose.staging.yml` на отдельной базе.
+- Превью ссылки мастера (#6): `kaikio.com/<slug>` в Instagram, WhatsApp и Telegram показывает имя мастера и описание (или первые услуги с ценами), несуществующий или скрытый слаг отдаёт 404.
 
 ### Изменено
 

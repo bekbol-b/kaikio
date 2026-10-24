@@ -50,7 +50,7 @@ docker compose -f docker-compose.staging.yml --env-file .env.staging up -d --bui
   `GET /api/master/bookings?from=YYYY-MM-DD&to=YYYY-MM-DD`, `POST /api/master/bookings` (запись вручную), `PATCH /api/master/bookings/{id}`,
   `GET /api/master/clients`, `GET /api/master/clients/{phone}`, `PUT /api/master/clients/{phone}/note`
 - Публичная запись:
-  `GET /api/public/masters/{slug}`, `GET /api/public/masters/{slug}/slots?service_id=&date=&days=`,
+  `GET /api/public/pages/{slug}` (HTML страницы мастера с превью ссылки, nginx отдаёт его на `kaikio.com/<slug>`), `GET /api/public/masters/{slug}`, `GET /api/public/masters/{slug}/slots?service_id=&date=&days=`,
   `POST /api/public/masters/{slug}/bookings`, `GET /api/public/bookings/{token}`, `POST /api/public/bookings/{token}/cancel`
 
 ## Локальная разработка бэкенда без Docker
