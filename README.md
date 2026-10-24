@@ -7,6 +7,9 @@
 - `frontend/web/` — React + Vite + TypeScript: кабинет мастера (app.kaikio.com) и страница записи клиента (kaikio.com/<slug>)
 - `frontend/nginx.conf` — раздаёт лендинг и собранное приложение, проксирует `/api/*` в бэкенд
 - `docker-compose.yml` — db, app, frontend и cloudflared (туннель Cloudflare)
+- `e2e/` — Playwright smoke-тесты
+
+Как устроено и как ведём работу: [docs/architecture.md](docs/architecture.md), [docs/domain.md](docs/domain.md), [docs/workflow.md](docs/workflow.md), решения в [docs/adr/](docs/adr/), изменения в [CHANGELOG.md](CHANGELOG.md). Правила для агентов — [CLAUDE.md](CLAUDE.md). Все команды: `make help`.
 
 ## Запуск
 

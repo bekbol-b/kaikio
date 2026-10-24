@@ -1,0 +1,49 @@
+# Kaikio
+
+Онлайн-запись к мастерам в Бишкеке (барберы, бьюти-мастера). Мастер получает страницу записи `kaikio.com/<slug>`, клиент выбирает услугу и время без переписки. Интерфейс и ошибки API на трёх языках: ky, ru, en.
+
+Подробнее: [docs/architecture.md](docs/architecture.md) (как устроено), [docs/domain.md](docs/domain.md) (термины и правила записи), [docs/workflow.md](docs/workflow.md) (задачи, ветки, PR), [docs/adr/](docs/adr/) (почему решено именно так).
+
+## Структура
+
+- `backend/` — Go API. `cmd/server/main.go` регистрирует все роуты; `internal/handlers` — HTTP и SQL; `internal/schedule` — расчёт свободных слотов (чистые функции, без БД); `internal/i18n` — тексты ошибок; `migrations/` — SQL-миграции.
+- `frontend/web/` — React + Vite + TypeScript: кабинет мастера (app.kaikio.com) и страница записи клиента (kaikio.com/<slug>). Тексты в `src/locales/{ky,ru,en}.ts`.
+- `frontend/landing/` — статичный лендинг. `frontend/nginx.conf` раздаёт всё и проксирует `/api`.
+- `e2e/` — Playwright smoke-тесты.
+- `docker-compose.yml` — прод на Mac Бекбола через Cloudflare Tunnel.
+
+## Команды
+
+```bash
+make help        # все команды
+make lint        # gofmt, go vet, tsc
+make test-db     # одноразовый Postgres на :5433 (нужен Docker)
+make test        # Go unit + интеграционные тесты на Postgres, сборка фронта
+make test-unit   # только Go unit-тесты, без БД
+make web-dev     # фронт на :5173, /api -> :8080
+make e2e         # Playwright; нужны API на :8080 и `vite preview` на :4173
+```
+
+Интеграционные тесты запускаются, только если задан `KAIKIO_TEST_DATABASE_URL`, и **стирают схему public** этой базы. Никогда не указывай на неё рабочую базу.
+
+Перед PR: `make lint` и `make test` зелёные. CI (`.github/workflows/ci.yml`) гоняет то же самое плюс e2e.
+
+## Правила
+
+- Одна задача (issue) = одна ветка = один PR в `main`. Ветки `feat/…`, `fix/…`, `docs/…`, `chore/…`. Коммиты по Conventional Commits: `feat(api): …`.
+- Каждый PR с видимыми изменениями добавляет строку в `CHANGELOG.md`, раздел `Unreleased`.
+- Схема БД меняется только новой миграцией `NNNN_name.sql`. Применённые миграции не редактировать.
+- Время хранится в `timestamptz`; часовой пояс мастера в `masters.timezone` (по умолчанию `Asia/Bishkek`). Деньги — целые сомы (`INT`).
+- Защиту от двойной записи держит exclusion constraint `bookings_no_overlap`. Не заменяй его проверкой в коде, проверка в коде нужна только для понятной ошибки.
+- Любой новый текст для пользователя добавляется сразу на ky, ru и en (бэкенд: `internal/i18n`, фронт: `src/locales`). Ошибки API: `{"error": "<код>", "message": "<текст>"}` через `httpx.Error`.
+- Логику расчёта времени держи в `internal/schedule` и покрывай табличными тестами.
+- Новый эндпоинт: роут в `main.go`, описание в `README.md` (раздел «Эндпоинты»), тест.
+- Решение, которое дорого отменить (новая зависимость, смена подхода), оформляется ADR в `docs/adr/`.
+
+## Нельзя
+
+- Коммитить `.env`, токены, ключи. Секреты только в `.env` на сервере.
+- Пушить напрямую в `main`, переписывать историю чужих веток.
+- Трогать прод (`docker compose` на Mac, туннель, DNS) без явной просьбы Бекбола.
+- Добавлять зависимости без причины; ORM не используем.
+- Отключать или пропускать тесты, чтобы CI стал зелёным.
