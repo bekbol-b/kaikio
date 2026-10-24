@@ -44,6 +44,6 @@ test("client reviews a visit and the master hides the text", async ({ page, requ
   await page.goto(`/${slug}`);
   await expect(reviews.getByText("Very neat work, thank you!")).toHaveCount(0);
   await expect(reviews.getByText(/personal details|личные данные|жеке маалымат/)).toBeVisible();
-  // The average and the hidden review itself.
-  await expect(reviews.getByRole("img", { name: /5 out of 5|5 из 5|5тен 5/ })).toHaveCount(2);
+  // The hidden review keeps its stars; one review is too few for an average.
+  await expect(reviews.getByRole("img", { name: /5 out of 5|5 из 5|5тен 5/ })).toHaveCount(1);
 });

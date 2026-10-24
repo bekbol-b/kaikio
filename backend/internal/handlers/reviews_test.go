@@ -55,6 +55,7 @@ func TestReviews(t *testing.T) {
 	}
 	recent := visit(2, "Бермет Касымова")
 	other := visit(3, "Нурия")
+	third := visit(4, "Асель")
 	old := visit(40, "Айгуль")
 	ahead := visit(-2, "Динара")
 
@@ -126,7 +127,7 @@ func TestReviews(t *testing.T) {
 		More    bool          `json:"more"`
 	}
 	m.do("GET", "/api/master/reviews", nil, http.StatusOK, &mine)
-	if mine.Rating != (RatingSummary{Average: 3.5, Count: 2}) || len(mine.Reviews) != 2 || mine.More ||
+	if mine.Rating.Average == nil || *mine.Rating.Average != 3.5 || mine.Rating.Count != 2 || len(mine.Reviews) != 2 || mine.More ||
 		mine.Reviews[1].Author != "Бермет Касымова" || mine.Reviews[1].ClientPhone == "" {
 		t.Fatalf("cabinet reviews = %+v", mine)
 	}
@@ -138,7 +139,9 @@ func TestReviews(t *testing.T) {
 	}
 	var pub publicPage
 	c.do("GET", "/api/public/masters/aiza-nails", nil, http.StatusOK, &pub)
-	if pub.Rating.Count != 2 || len(pub.Reviews) != 2 || pub.Reviews[1].Author != "Бермет К." || pub.Reviews[1].ClientPhone != "" {
+	// Two reviews are too few for a public average.
+	if pub.Rating.Count != 2 || pub.Rating.Average != nil || len(pub.Reviews) != 2 ||
+		pub.Reviews[1].Author != "Бермет К." || pub.Reviews[1].ClientPhone != "" {
 		t.Fatalf("public = %+v", pub)
 	}
 
@@ -176,6 +179,13 @@ func TestReviews(t *testing.T) {
 	m.do("PATCH", path, map[string]any{"hidden_reason": "rude"}, http.StatusOK, nil)
 	if p := page(recent); p.Review == nil || p.Review.Text == "" {
 		t.Fatalf("client sees own hidden review: %+v", p)
+	}
+
+	// The third review brings the average to the page; the hidden one counts.
+	review(third, 5, "", http.StatusCreated)
+	c.do("GET", "/api/public/masters/aiza-nails", nil, http.StatusOK, &pub)
+	if pub.Rating.Count != 3 || pub.Rating.Average == nil || *pub.Rating.Average != 4 {
+		t.Fatalf("public rating = %+v", pub.Rating)
 	}
 
 	// Another master can't touch it.

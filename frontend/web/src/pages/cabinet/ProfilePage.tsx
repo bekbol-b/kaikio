@@ -59,7 +59,9 @@ export default function ProfilePage() {
             !rating
               ? ""
               : rating.count
-                ? `${fmtRating(rating.average)} ★ · ${t("reviews_n", { count: rating.count })}`
+                ? [rating.average !== null && `${fmtRating(rating.average)} ★`, t("reviews_n", { count: rating.count })]
+                    .filter(Boolean)
+                    .join(" · ")
                 : t("reviews_none")
           }
         />

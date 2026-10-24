@@ -296,6 +296,7 @@ const en: Strings = {
   reviews_none: "None yet",
   reviews_all: "All reviews",
   reviews_empty: "No reviews yet. After a visit, open the booking and tap “Ask for a review”.",
+  reviews_average_soon: "Your average rating appears on your page from the third review.",
   reviews_hide_hint: "You can hide text that is rude, has personal details or isn't about the visit. Clients still see the stars and the reason, and the rating stays in the average.",
   review_reply: "Reply",
   review_edit_reply: "Edit reply",

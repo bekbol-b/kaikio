@@ -90,6 +90,9 @@ func (h *PublicHandler) GetMaster(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, r, http.StatusInternalServerError, "internal")
 		return
 	}
+	if rating.Count < minReviewsForAverage {
+		rating.Average = nil
+	}
 	reviews, _, err := listReviews(r.Context(), h.DB, m.ID, 0, 3, true)
 	if err != nil {
 		httpx.Error(w, r, http.StatusInternalServerError, "internal")

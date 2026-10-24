@@ -120,9 +120,9 @@ export interface Review {
 
 export type HideReason = "rude" | "personal" | "off_topic";
 
-/** Every review counts, hidden ones too. */
+/** Every review counts, hidden ones too. The public page gets no average below 3 reviews. */
 export interface RatingSummary {
-  average: number;
+  average: number | null;
   count: number;
 }
 

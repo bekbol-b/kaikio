@@ -20,6 +20,9 @@ const (
 	reviewsPage   = 20
 	// A client may review a visit for this long after it.
 	reviewWindow = 30 * 24 * time.Hour
+	// The public page shows the average from this many reviews; one or two
+	// say little about a master.
+	minReviewsForAverage = 3
 )
 
 // Review is a client's rating of one visit, with the master's answer.
@@ -43,8 +46,8 @@ var hideReasons = map[string]bool{"rude": true, "personal": true, "off_topic": t
 // RatingSummary counts every review, hidden ones too: hiding removes the
 // text from the page, not the stars.
 type RatingSummary struct {
-	Average float64 `json:"average"`
-	Count   int     `json:"count"`
+	Average *float64 `json:"average"` // nil on the public page below minReviewsForAverage
+	Count   int      `json:"count"`
 }
 
 // shortName is how a client is shown on the public page: "Айгерим К."
@@ -68,7 +71,7 @@ func canReview(b *models.Booking, now time.Time) bool {
 
 func ratingSummary(ctx context.Context, db *pgxpool.Pool, masterID int64) (RatingSummary, error) {
 	var s RatingSummary
-	err := db.QueryRow(ctx, `SELECT COALESCE(round(avg(rating), 1), 0)::float8, count(*)
+	err := db.QueryRow(ctx, `SELECT round(avg(rating), 1)::float8, count(*)
 		FROM reviews WHERE master_id = $1`, masterID).Scan(&s.Average, &s.Count)
 	return s, err
 }

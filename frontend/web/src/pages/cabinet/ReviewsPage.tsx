@@ -34,7 +34,7 @@ export default function ReviewsPage() {
         <ErrorText error={list.error} />
       </div>
       {rating && rating.count === 0 && <EmptyState>{t("reviews_empty")}</EmptyState>}
-      {rating && rating.count > 0 && (
+      {rating && rating.average !== null && (
         <div className="flex items-center gap-3 px-5 pt-3">
           <span className="display text-[44px] leading-none">{fmtRating(rating.average)}</span>
           <span className="flex flex-col gap-1">
@@ -42,6 +42,9 @@ export default function ReviewsPage() {
             <span className="text-[13px] text-muted">{t("reviews_n", { count: rating.count })}</span>
           </span>
         </div>
+      )}
+      {rating && rating.count > 0 && rating.count < 3 && (
+        <p className="px-5 pt-3 text-[13px] text-muted">{t("reviews_average_soon")}</p>
       )}
       {reviews.length > 0 && <p className="px-5 pt-3 text-[13px] text-muted">{t("reviews_hide_hint")}</p>}
 
@@ -136,9 +139,12 @@ function Item({ review: r, tz, master }: { review: Review; tz: string; master: s
               {t("review_show")}
             </Button>
           ) : (
-            <Button size="sm" variant="secondary" onClick={() => setHiding(true)}>
-              {t("review_hide")}
-            </Button>
+            // Stars alone can't be rude, so there is nothing to hide.
+            r.text && (
+              <Button size="sm" variant="secondary" onClick={() => setHiding(true)}>
+                {t("review_hide")}
+              </Button>
+            )
           )}
         </div>
       )}

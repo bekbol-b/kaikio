@@ -43,7 +43,7 @@ export default function MasterHome({
 
       <div className="scroll-x no-scrollbar flex gap-2 overflow-x-auto px-5 pt-4">
         {first && <NextFree slug={m.slug} service={first} tz={m.timezone} />}
-        {m.rating.count > 0 && (
+        {m.rating.average !== null && (
           <a className="pill gap-1.5" href="#reviews">
             <span aria-hidden="true" className="text-star">
               ★

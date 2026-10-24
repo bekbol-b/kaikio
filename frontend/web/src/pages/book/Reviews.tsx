@@ -17,9 +17,14 @@ export default function Reviews({ master: m }: { master: PublicMaster }) {
           {t("reviews_title")}
         </span>
         <span className="flex items-center gap-1.5 text-[15px]">
-          <Stars rating={Math.round(m.rating.average)} />
-          {fmtRating(m.rating.average)}
-          <span className="text-muted">· {t("reviews_n", { count: m.rating.count })}</span>
+          {m.rating.average !== null && (
+            <>
+              <Stars rating={Math.round(m.rating.average)} />
+              {fmtRating(m.rating.average)}
+              <span className="text-muted">·</span>
+            </>
+          )}
+          <span className="text-muted">{t("reviews_n", { count: m.rating.count })}</span>
         </span>
       </div>
       {m.reviews.map((r) => (
@@ -51,7 +56,11 @@ function AllReviews({ master: m, onClose }: { master: PublicMaster; onClose: () 
   });
   const reviews = list.data?.pages.flatMap((p) => p.reviews) ?? [];
   return (
-    <Sheet open onClose={onClose} title={`${t("reviews_title")} · ${fmtRating(m.rating.average)}`}>
+    <Sheet
+      open
+      onClose={onClose}
+      title={m.rating.average === null ? t("reviews_title") : `${t("reviews_title")} · ${fmtRating(m.rating.average)}`}
+    >
       <div className="flex flex-col pb-5">
         {list.isPending && <Spinner />}
         <ErrorText error={list.error} />
