@@ -245,6 +245,11 @@ var messages = map[string]map[string]string{
 		"ru": "Время на вход истекло, попробуйте войти ещё раз",
 		"en": "The sign-in has expired, please try again",
 	},
+	"details_invalid": {
+		"ky": "Сүрөттөмөнүн бөлүгү өтө узун же туура эмес: ар бири 500 белгиге чейин",
+		"ru": "Блок описания слишком длинный или неизвестный: до 500 символов в каждом",
+		"en": "A description block is too long or unknown: up to 500 characters each",
+	},
 	"telegram_unavailable": {
 		"ky": "Telegram бот азырынча туташтырылган эмес",
 		"ru": "Telegram-бот пока не подключён",

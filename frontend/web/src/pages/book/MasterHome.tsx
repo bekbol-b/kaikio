@@ -6,6 +6,7 @@ import { Logo } from "../../components/Logo";
 import { publicOrigin } from "../../hosts";
 import { fmtDuration, fmtMoney, fmtRelativeDay, ymd } from "../../time";
 import Gallery from "./Gallery";
+import { ABOUT_BLOCKS, hasBlocks } from "../../blocks";
 import Reviews from "./Reviews";
 import { fmtRating } from "../../components/Stars";
 
@@ -74,6 +75,19 @@ export default function MasterHome({
       </div>
 
       {m.bio && <p className="px-5 pt-5 text-[15px] leading-relaxed whitespace-pre-line text-body">{m.bio}</p>}
+      {hasBlocks(m.about) && (
+        <dl className="mx-5 mt-4 flex flex-col rounded-2xl bg-surface px-4">
+          {ABOUT_BLOCKS.map(
+            (k) =>
+              m.about[k] && (
+                <div key={k} className="flex flex-col gap-0.5 border-b border-line py-3 last:border-b-0">
+                  <dt className="text-[13px] text-muted">{t(`block.${k}`)}</dt>
+                  <dd className="text-[15px] leading-relaxed whitespace-pre-line">{m.about[k]}</dd>
+                </div>
+              ),
+          )}
+        </dl>
+      )}
 
       <Gallery photos={m.photos ?? []} name={m.display_name} />
 

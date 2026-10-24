@@ -17,8 +17,19 @@ import {
   EmptyState,
 } from "../../components/ui";
 import { fmtDuration, fmtMoney } from "../../time";
+import { MAX_BLOCK, SERVICE_BLOCKS, hasBlocks, type Blocks, type ServiceBlock } from "../../blocks";
+import type { Lang } from "../../api";
+import { SERVICE_TEMPLATES, TEMPLATE_KINDS, type TemplateKind } from "./serviceTemplates";
 
-const empty: ServiceInput = { name: "", description: "", price: 0, duration_min: 60, is_active: true, sort_order: 0 };
+const empty: ServiceInput = {
+  name: "",
+  description: "",
+  details: {},
+  price: 0,
+  duration_min: 60,
+  is_active: true,
+  sort_order: 0,
+};
 
 export default function ServicesPage() {
   const { t } = useTranslation();
@@ -125,8 +136,9 @@ function ServiceSheet({ service, nextOrder, onClose }: { service: Service | null
           </Field>
         </div>
         <Field label={t("description")} hint={t("description_hint")}>
-          <Textarea rows={3} maxLength={500} value={form.description} onChange={(e) => set("description", e.target.value)} />
+          <Textarea rows={2} maxLength={500} value={form.description} onChange={(e) => set("description", e.target.value)} />
         </Field>
+        <DetailsEditor value={form.details ?? {}} onChange={(d) => set("details", d)} />
         <Toggle label={t("active")} hint={t("active_hint")} checked={form.is_active} onChange={(v) => set("is_active", v)} />
         <ErrorText error={save.error ?? remove.error} />
         <Button type="submit" size="lg" disabled={save.isPending}>
@@ -144,5 +156,54 @@ function ServiceSheet({ service, nextOrder, onClose }: { service: Service | null
         )}
       </form>
     </Sheet>
+  );
+}
+
+/** "What's included", "How long it lasts"…: optional blocks, each its own section on the service page. */
+function DetailsEditor({ value, onChange }: { value: Blocks<ServiceBlock>; onChange: (v: Blocks<ServiceBlock>) => void }) {
+  const { t, i18n } = useTranslation();
+  const [open, setOpen] = useState(() => hasBlocks(value));
+
+  const applyTemplate = (kind: TemplateKind) => {
+    if (hasBlocks(value) && !confirm(t("details_replace_confirm"))) return;
+    onChange({ ...(SERVICE_TEMPLATES[i18n.language as Lang] ?? SERVICE_TEMPLATES.ru)[kind] });
+  };
+
+  if (!open) {
+    return (
+      <Button variant="secondary" onClick={() => setOpen(true)}>
+        {t("details_add")}
+      </Button>
+    );
+  }
+  return (
+    <section className="flex flex-col gap-4 border-t border-line pt-5">
+      <div className="flex flex-col gap-2">
+        <h3 className="text-[17px]">{t("details_title")}</h3>
+        <span className="text-[13px] text-muted">{t("details_template")}</span>
+        <div className="flex flex-wrap gap-1.5">
+          {TEMPLATE_KINDS.map((k) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => applyTemplate(k)}
+              className="h-9 cursor-pointer rounded-full bg-surface px-3.5 text-sm hover:bg-chip"
+            >
+              {t(`svc_tpl.${k}`)}
+            </button>
+          ))}
+        </div>
+      </div>
+      {SERVICE_BLOCKS.map((k) => (
+        <Field key={k} label={t(`block.${k}`)}>
+          <Textarea
+            rows={2}
+            maxLength={MAX_BLOCK}
+            value={value[k] ?? ""}
+            onChange={(e) => onChange({ ...value, [k]: e.target.value })}
+          />
+        </Field>
+      ))}
+    </section>
   );
 }

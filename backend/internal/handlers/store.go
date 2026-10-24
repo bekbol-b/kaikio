@@ -17,13 +17,13 @@ import (
 	"kaikio/internal/schedule"
 )
 
-const masterCols = `id, user_id, slug, display_name, bio, phone, address, timezone, locale,
+const masterCols = `id, user_id, slug, display_name, bio, about, phone, address, timezone, locale,
 	slot_step_min, booking_horizon_days, min_notice_min, is_published, instagram,
 	schedule_template, cycle_on, cycle_off, cycle_start, created_at, updated_at`
 
 func scanMaster(row pgx.Row) (*models.Master, error) {
 	var m models.Master
-	err := row.Scan(&m.ID, &m.UserID, &m.Slug, &m.DisplayName, &m.Bio, &m.Phone, &m.Address,
+	err := row.Scan(&m.ID, &m.UserID, &m.Slug, &m.DisplayName, &m.Bio, &m.About, &m.Phone, &m.Address,
 		&m.Timezone, &m.Locale, &m.SlotStepMin, &m.BookingHorizonDays, &m.MinNoticeMin,
 		&m.IsPublished, &m.Instagram, &m.ScheduleTemplate, &m.CycleOn, &m.CycleOff, &m.CycleStart,
 		&m.CreatedAt, &m.UpdatedAt)
@@ -42,11 +42,11 @@ func masterBySlug(ctx context.Context, db *pgxpool.Pool, slug string) (*models.M
 		`SELECT `+masterCols+` FROM masters WHERE slug = $1 AND is_published`, strings.ToLower(slug)))
 }
 
-const serviceCols = `id, master_id, name, description, price, duration_min, is_active, sort_order`
+const serviceCols = `id, master_id, name, description, details, price, duration_min, is_active, sort_order`
 
 func scanService(row pgx.Row) (*models.Service, error) {
 	var s models.Service
-	if err := row.Scan(&s.ID, &s.MasterID, &s.Name, &s.Description, &s.Price, &s.DurationMin,
+	if err := row.Scan(&s.ID, &s.MasterID, &s.Name, &s.Description, &s.Details, &s.Price, &s.DurationMin,
 		&s.IsActive, &s.SortOrder); err != nil {
 		return nil, err
 	}
