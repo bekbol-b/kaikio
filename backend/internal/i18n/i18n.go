@@ -105,6 +105,16 @@ var messages = map[string]map[string]string{
 		"ru": "Ссылка устарела или уже использована, запросите новую",
 		"en": "This link has expired or was already used, request a new one",
 	},
+	"email_same": {
+		"ky": "Бул сиздин учурдагы email дарегиңиз",
+		"ru": "Это ваш текущий email",
+		"en": "This is your current email",
+	},
+	"email_link_invalid": {
+		"ky": "Шилтеменин мөөнөтү бүткөн же ал колдонулган. Email дарегин профилден кайра алмаштырыңыз",
+		"ru": "Ссылка устарела или уже использована. Смените email в профиле ещё раз",
+		"en": "This link has expired or was already used. Change the email in your profile again",
+	},
 	"too_many_attempts": {
 		"ky": "Аракет өтө көп болду, бир аз күтүп, кайра аракет кылыңыз",
 		"ru": "Слишком много попыток, подождите немного и попробуйте снова",

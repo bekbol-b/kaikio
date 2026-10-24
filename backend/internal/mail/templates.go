@@ -37,6 +37,33 @@ func PasswordReset(lang, to, link string) Message {
 	return build(to, t, link)
 }
 
+var confirmTexts = map[string]texts{
+	"ky": {
+		subject: "Kaikio: жаңы email дарегин ырастаңыз",
+		intro:   "Kaikio Pro аккаунтуңуз үчүн ушул дарек көрсөтүлдү. Ал сиздики экенин ырастоо үчүн шилтемени басыңыз, ошондо email алмашат.",
+		button:  "Email дарегин ырастоо",
+		outro:   "Шилтеме 24 саат иштейт. Эгер муну сиз сураган эмес болсоңуз, катты көңүлгө албаңыз.",
+	},
+	"ru": {
+		subject: "Kaikio: подтвердите новый email",
+		intro:   "Этот адрес указали как новый email аккаунта Kaikio Pro. Нажмите на ссылку, чтобы подтвердить, что он ваш, и email сменится.",
+		button:  "Подтвердить email",
+		outro:   "Ссылка работает 24 часа. Если вы ничего не меняли, просто не обращайте внимания на это письмо.",
+	},
+	"en": {
+		subject: "Kaikio: confirm your new email",
+		intro:   "This address was entered as the new email of a Kaikio Pro account. Follow the link to confirm it's yours, and the email will change.",
+		button:  "Confirm email",
+		outro:   "The link works for 24 hours. If you didn't change anything, ignore this email.",
+	},
+}
+
+// ConfirmEmail goes to the new address with the link that completes an
+// email change.
+func ConfirmEmail(lang, to, link string) Message {
+	return build(to, pick(confirmTexts, lang), link)
+}
+
 var emailChangedTexts = map[string]texts{
 	"ky": {
 		subject: "Kaikio: аккаунттун email дареги өзгөрдү",

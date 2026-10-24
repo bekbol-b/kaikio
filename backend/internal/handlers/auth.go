@@ -22,7 +22,10 @@ import (
 	"kaikio/internal/ratelimit"
 )
 
-const resetLinkTTL = time.Hour
+const (
+	resetLinkTTL = time.Hour
+	emailLinkTTL = 24 * time.Hour
+)
 
 type AuthHandler struct {
 	DB        *pgxpool.Pool
@@ -254,7 +257,7 @@ func (h *AuthHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 }
 
 // setPassword stores a new hash, bumps the token version and burns any
-// reset links still out there.
+// reset and email-change links still out there.
 func (h *AuthHandler) setPassword(ctx context.Context, user *models.User, password string) error {
 	hash, err := auth.HashPassword(password)
 	if err != nil {
@@ -276,6 +279,12 @@ func (h *AuthHandler) setPassword(ctx context.Context, user *models.User, passwo
 	); err != nil {
 		return err
 	}
+	// An email change someone started with the old password stops here too.
+	if _, err := tx.Exec(ctx,
+		`UPDATE email_changes SET used_at = now() WHERE user_id = $1 AND used_at IS NULL`, user.ID,
+	); err != nil {
+		return err
+	}
 	return tx.Commit(ctx)
 }
 
@@ -284,8 +293,8 @@ type changeEmailRequest struct {
 	Password string `json:"password"`
 }
 
-// ChangeEmail moves the account to a new email, signs out other devices and
-// tells the old address about it.
+// ChangeEmail starts an email change: it emails a confirmation link to the
+// new address and changes nothing yet, so a typo can't lock the master out.
 func (h *AuthHandler) ChangeEmail(w http.ResponseWriter, r *http.Request) {
 	var req changeEmailRequest
 	if err := httpx.Decode(r, &req); err != nil {
@@ -302,11 +311,50 @@ func (h *AuthHandler) ChangeEmail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Email == user.Email {
-		h.respondWithToken(w, r, http.StatusOK, user)
+		httpx.Error(w, r, http.StatusBadRequest, "email_same")
+		return
+	}
+	var taken bool
+	if err := h.DB.QueryRow(r.Context(),
+		`SELECT EXISTS (SELECT 1 FROM users WHERE email = $1)`, req.Email,
+	).Scan(&taken); err != nil {
+		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		return
+	}
+	if taken {
+		httpx.Error(w, r, http.StatusConflict, "email_taken")
 		return
 	}
 
-	oldEmail := user.Email
+	token, hash := auth.NewResetToken()
+	if _, err := h.DB.Exec(r.Context(),
+		`INSERT INTO email_changes (user_id, new_email, token_hash, expires_at) VALUES ($1, $2, $3, $4)`,
+		user.ID, req.Email, hash, time.Now().Add(emailLinkTTL),
+	); err != nil {
+		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		return
+	}
+	h.sendLater(mail.ConfirmEmail(i18n.FromRequest(r), req.Email, h.AppURL+"/confirm-email?token="+token))
+	httpx.JSON(w, http.StatusAccepted, map[string]string{"pending_email": req.Email})
+}
+
+type confirmEmailRequest struct {
+	Token string `json:"token"`
+}
+
+// ConfirmEmail finishes an email change from the link sent to the new
+// address. It signs out every device, tells the old address, and signs in
+// whoever opened the link: only the owner of the new address can.
+func (h *AuthHandler) ConfirmEmail(w http.ResponseWriter, r *http.Request) {
+	if limited(w, r, h.resetIP, ratelimit.ClientIP(r)) {
+		return
+	}
+	var req confirmEmailRequest
+	if err := httpx.Decode(r, &req); err != nil {
+		httpx.Error(w, r, http.StatusBadRequest, "invalid_body")
+		return
+	}
+
 	ctx := r.Context()
 	tx, err := h.DB.Begin(ctx)
 	if err != nil {
@@ -314,10 +362,28 @@ func (h *AuthHandler) ChangeEmail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(ctx)
+
+	var user models.User
+	var oldEmail string
 	err = tx.QueryRow(ctx,
-		`UPDATE users SET email = $2, token_version = token_version + 1
-		 WHERE id = $1 RETURNING email, token_version`, user.ID, req.Email,
-	).Scan(&user.Email, &user.TokenVersion)
+		`UPDATE email_changes SET used_at = now()
+		 WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()
+		 RETURNING user_id, new_email`,
+		auth.HashResetToken(strings.TrimSpace(req.Token)),
+	).Scan(&user.ID, &user.Email)
+	if errors.Is(err, pgx.ErrNoRows) {
+		httpx.Error(w, r, http.StatusBadRequest, "email_link_invalid")
+		return
+	}
+	if err != nil {
+		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		return
+	}
+	err = tx.QueryRow(ctx,
+		`UPDATE users u SET email = $2, token_version = u.token_version + 1
+		 FROM users old WHERE u.id = $1 AND old.id = u.id
+		 RETURNING old.email, u.locale, u.token_version, u.created_at`, user.ID, user.Email,
+	).Scan(&oldEmail, &user.Locale, &user.TokenVersion, &user.CreatedAt)
 	if err != nil {
 		if pgCode(err) == pgUniqueViolation {
 			httpx.Error(w, r, http.StatusConflict, "email_taken")
@@ -326,9 +392,15 @@ func (h *AuthHandler) ChangeEmail(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, r, http.StatusInternalServerError, "internal")
 		return
 	}
-	// A reset link sent to the old address must not outlive the change.
+	// Links sent before the change, to either address, die with it.
 	if _, err := tx.Exec(ctx,
 		`UPDATE password_resets SET used_at = now() WHERE user_id = $1 AND used_at IS NULL`, user.ID,
+	); err != nil {
+		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		return
+	}
+	if _, err := tx.Exec(ctx,
+		`UPDATE email_changes SET used_at = now() WHERE user_id = $1 AND used_at IS NULL`, user.ID,
 	); err != nil {
 		httpx.Error(w, r, http.StatusInternalServerError, "internal")
 		return

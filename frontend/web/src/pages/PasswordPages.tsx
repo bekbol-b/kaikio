@@ -1,9 +1,9 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, ApiError, setToken } from "../api";
-import { Button, ErrorText, Field, HeaderTools, Input } from "../components/ui";
+import { Button, buttonCls, ErrorText, Field, HeaderTools, Input } from "../components/ui";
 import { Logo } from "../components/Logo";
 import { publicOrigin } from "../hosts";
 
@@ -16,7 +16,7 @@ function AuthShell({ title, sub, children }: { title: string; sub: string; child
         <HeaderTools />
       </header>
       <h1 className="display pt-10 text-[34px]">{title}</h1>
-      <p className="pt-2 text-[15px] text-muted">{sub}</p>
+      {sub && <p className="pt-2 text-[15px] text-muted">{sub}</p>}
       {children}
     </div>
   );
@@ -120,6 +120,59 @@ export function ResetPage() {
           </Button>
         )}
       </form>
+    </AuthShell>
+  );
+}
+
+/** Opened from the email sent to a new address: completes the change and
+ *  signs in on this device. */
+export function ConfirmEmailPage() {
+  const { t } = useTranslation();
+  const [params] = useSearchParams();
+  const [token] = useState(() => params.get("token") ?? "");
+  const qc = useQueryClient();
+  const confirm = useMutation({
+    mutationFn: () => api.confirmEmail(token),
+    onSuccess: ({ token, user }) => {
+      setToken(token);
+      qc.clear();
+      qc.setQueryData(["me"], user);
+    },
+  });
+  // The link works once, so send it once even when React runs effects twice.
+  const sent = useRef(false);
+  const { mutate } = confirm;
+  useEffect(() => {
+    if (params.has("token")) history.replaceState(history.state, "", "/confirm-email");
+    if (token && !sent.current) {
+      sent.current = true;
+      mutate();
+    }
+  }, [params, token, mutate]);
+
+  return (
+    <AuthShell title={t("confirm_email_title")} sub="">
+      <div className="flex flex-col gap-4 pt-6">
+        {confirm.isSuccess ? (
+          <>
+            <p className="rounded-[14px] bg-surface p-4 text-[15px]">
+              {t("email_confirmed", { email: confirm.data.user.email })}
+            </p>
+            <Link to="/" className={buttonCls("primary", "lg")}>
+              {t("to_cabinet")}
+            </Link>
+          </>
+        ) : confirm.isError || !token ? (
+          <>
+            <ErrorText error={confirm.error ?? new Error(t("reset_link_missing"))} />
+            <Link to="/account" className="self-center py-2 text-sm text-ink underline underline-offset-4">
+              {t("change_email_again")}
+            </Link>
+          </>
+        ) : (
+          <p className="text-[15px] text-muted">{t("loading")}</p>
+        )}
+      </div>
     </AuthShell>
   );
 }

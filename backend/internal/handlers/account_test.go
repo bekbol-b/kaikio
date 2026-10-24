@@ -96,23 +96,64 @@ func TestAccountSecurity(t *testing.T) {
 	anon.do("POST", "/api/password/forgot", map[string]string{"email": "aiza.nails@gmail.com"}, http.StatusNoContent, nil)
 	staleToken := regexp.MustCompile(`token=([a-f0-9]{64})`).FindStringSubmatch(box.next(t).Text)[1]
 
-	// The email moves to a new address; the old one is told about it.
+	// Changing the email only sends a link to the new address; nothing
+	// changes until it's opened.
 	anon.do("POST", "/api/me/email", map[string]string{"email": "aiza@example.com", "password": "wrong-password"}, http.StatusBadRequest, nil)
-	anon.do("POST", "/api/me/email", map[string]string{"email": "aiza@example.com", "password": "rainy-osh-2026"}, http.StatusOK, &a)
-	if a.User.Email != "aiza@example.com" {
-		t.Fatalf("email after change = %q", a.User.Email)
+	anon.do("POST", "/api/me/email", map[string]string{"email": "aiza.nails@gmail.com", "password": "rainy-osh-2026"}, http.StatusBadRequest, &e)
+	if e.Error != "email_same" {
+		t.Fatalf("same email: %q", e.Error)
 	}
+	anon.do("POST", "/api/me/email", map[string]string{"email": "aiza@example.com", "password": "rainy-osh-2026"}, http.StatusAccepted, nil)
+	confirm := box.next(t)
+	if confirm.To != "aiza@example.com" {
+		t.Fatalf("confirmation went to %q", confirm.To)
+	}
+	emailToken := regexp.MustCompile(`https://app\.example\.com/confirm-email\?token=([a-f0-9]{64})`).FindStringSubmatch(confirm.Text)
+	if emailToken == nil {
+		t.Fatalf("no confirmation link in:\n%s", confirm.Text)
+	}
+	anon.do("GET", "/api/me", nil, http.StatusOK, nil)
+	anon.do("POST", "/api/login", map[string]string{"email": "aiza.nails@gmail.com", "password": "rainy-osh-2026"}, http.StatusOK, nil)
+
+	// Opening the link moves the account, signs out every device, signs in
+	// the one that opened it and tells the old address.
+	opener := &client{t: t, base: srv.URL}
+	opener.do("POST", "/api/email/confirm", map[string]string{"token": emailToken[1]}, http.StatusOK, &a)
+	if a.User.Email != "aiza@example.com" {
+		t.Fatalf("email after confirm = %q", a.User.Email)
+	}
+	opener.token = a.Token
+	opener.do("GET", "/api/me", nil, http.StatusOK, nil)
+	anon.do("GET", "/api/me", nil, http.StatusUnauthorized, nil)
 	if notice := box.next(t); notice.To != "aiza.nails@gmail.com" {
 		t.Fatalf("change notice went to %q", notice.To)
 	}
+	opener.do("POST", "/api/email/confirm", map[string]string{"token": emailToken[1]}, http.StatusBadRequest, &e)
+	if e.Error != "email_link_invalid" {
+		t.Fatalf("reused email link: %q", e.Error)
+	}
 	anon.do("POST", "/api/password/reset", map[string]string{"token": staleToken, "password": "another-pass-2026"}, http.StatusBadRequest, nil)
 	anon.do("POST", "/api/login", map[string]string{"email": "aiza@example.com", "password": "rainy-osh-2026"}, http.StatusOK, nil)
+
+	// A password change cancels an email change still waiting for its link.
+	opener.do("POST", "/api/me/email", map[string]string{"email": "aiza.new@example.com", "password": "rainy-osh-2026"}, http.StatusAccepted, nil)
+	pending := regexp.MustCompile(`token=([a-f0-9]{64})`).FindStringSubmatch(box.next(t).Text)[1]
+	opener.do("POST", "/api/me/password", map[string]string{"current_password": "rainy-osh-2026", "new_password": "windy-naryn-2026"}, http.StatusOK, &a)
+	opener.token = a.Token
+	opener.do("POST", "/api/email/confirm", map[string]string{"token": pending}, http.StatusBadRequest, nil)
 
 	// The new email can't be one that another master already uses.
 	other := &client{t: t, base: srv.URL}
 	other.do("POST", "/api/register", map[string]string{"email": "bermet@example.com", "password": "barber-in-bishkek-9"}, http.StatusCreated, &a)
 	other.token = a.Token
 	other.do("POST", "/api/me/email", map[string]string{"email": "aiza@example.com", "password": "barber-in-bishkek-9"}, http.StatusConflict, nil)
+
+	// Taken by the time the link is opened: the link fails, nothing moves.
+	other.do("POST", "/api/me/email", map[string]string{"email": "late@example.com", "password": "barber-in-bishkek-9"}, http.StatusAccepted, nil)
+	late := regexp.MustCompile(`token=([a-f0-9]{64})`).FindStringSubmatch(box.next(t).Text)[1]
+	(&client{t: t, base: srv.URL}).do("POST", "/api/register", map[string]string{"email": "late@example.com", "password": "first-come-2026"}, http.StatusCreated, nil)
+	other.do("POST", "/api/email/confirm", map[string]string{"token": late}, http.StatusConflict, nil)
+	other.do("GET", "/api/me", nil, http.StatusOK, nil)
 }
 
 func TestLoginRateLimit(t *testing.T) {

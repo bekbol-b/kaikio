@@ -55,6 +55,7 @@ func main() {
 	mux.Handle("GET /api/me", authed(authHandler.Me))
 	mux.Handle("POST /api/me/password", authed(authHandler.ChangePassword))
 	mux.Handle("POST /api/me/email", authed(authHandler.ChangeEmail))
+	mux.HandleFunc("POST /api/email/confirm", authHandler.ConfirmEmail)
 	mux.HandleFunc("POST /api/password/forgot", authHandler.ForgotPassword)
 	mux.HandleFunc("POST /api/password/reset", authHandler.ResetPassword)
 

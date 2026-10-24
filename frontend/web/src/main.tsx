@@ -8,7 +8,7 @@ import { ApiError } from "./api";
 import { isAppHost, isStaging } from "./hosts";
 import { applyTheme } from "./theme";
 import LoginPage from "./pages/LoginPage";
-import { ForgotPage, ResetPage } from "./pages/PasswordPages";
+import { ConfirmEmailPage, ForgotPage, ResetPage } from "./pages/PasswordPages";
 import CabinetLayout from "./pages/cabinet/CabinetLayout";
 import TodayPage from "./pages/cabinet/TodayPage";
 import CalendarPage from "./pages/cabinet/CalendarPage";
@@ -52,6 +52,7 @@ createRoot(document.getElementById("root")!).render(
           <Route path="/login" element={<LoginPage />} />
           <Route path="/forgot" element={<ForgotPage />} />
           <Route path="/reset" element={<ResetPage />} />
+          <Route path="/confirm-email" element={<ConfirmEmailPage />} />
           <Route path="/" element={<CabinetLayout />}>
             <Route index element={<TodayPage />} />
             <Route path="calendar" element={<CalendarPage />} />

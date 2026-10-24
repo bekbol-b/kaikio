@@ -197,11 +197,13 @@ export const api = {
     request<{ token: string; user: User }>("POST", "/api/password/reset", { token, password }),
 
   me: () => request<User>("GET", "/api/me"),
-  // Both return a fresh token: the change signs out every other device.
+  // Returns a fresh token: the change signs out every other device.
   changePassword: (current_password: string, new_password: string) =>
     request<{ token: string; user: User }>("POST", "/api/me/password", { current_password, new_password }),
+  // Only sends a confirmation link to the new address.
   changeEmail: (email: string, password: string) =>
-    request<{ token: string; user: User }>("POST", "/api/me/email", { email, password }),
+    request<{ pending_email: string }>("POST", "/api/me/email", { email, password }),
+  confirmEmail: (token: string) => request<{ token: string; user: User }>("POST", "/api/email/confirm", { token }),
 
   master: () => request<Master>("GET", "/api/master"),
   saveMaster: (m: MasterInput) => request<Master>("PUT", "/api/master", m),

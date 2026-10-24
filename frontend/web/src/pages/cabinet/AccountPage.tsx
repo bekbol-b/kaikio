@@ -40,17 +40,13 @@ function useSignedIn() {
 
 function EmailForm({ user }: { user: User }) {
   const { t } = useTranslation();
-  const signedIn = useSignedIn();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [done, setDone] = useState(false);
+  const [sentTo, setSentTo] = useState("");
 
   const save = useMutation({
     mutationFn: () => api.changeEmail(email.trim(), password),
-    onSuccess: (res) => {
-      signedIn(res);
-      setDone(true);
-    },
+    onSuccess: (res) => setSentTo(res.pending_email),
   });
 
   function onSubmit(e: FormEvent) {
@@ -62,8 +58,8 @@ function EmailForm({ user }: { user: User }) {
     <section className="px-5 pt-8">
       <h2 className="text-[22px] font-light tracking-tight">{t("change_email")}</h2>
       <p className="pt-1 pb-4 text-[15px] text-muted">{user.email}</p>
-      {done ? (
-        <p className="rounded-[14px] bg-surface p-4 text-[15px]">{t("email_changed")}</p>
+      {sentTo ? (
+        <p className="rounded-[14px] bg-surface p-4 text-[15px]">{t("email_link_sent", { email: sentTo })}</p>
       ) : (
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
           <Field label={t("new_email")}>

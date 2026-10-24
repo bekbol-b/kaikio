@@ -83,6 +83,7 @@ func testServerWithMail(t *testing.T) (*httptest.Server, mailbox) {
 	mux.Handle("GET /api/me", authed(authH.Me))
 	mux.Handle("POST /api/me/password", authed(authH.ChangePassword))
 	mux.Handle("POST /api/me/email", authed(authH.ChangeEmail))
+	mux.HandleFunc("POST /api/email/confirm", authH.ConfirmEmail)
 	mux.HandleFunc("POST /api/password/forgot", authH.ForgotPassword)
 	mux.HandleFunc("POST /api/password/reset", authH.ResetPassword)
 	mux.Handle("PUT /api/master", authed(master.PutProfile))
