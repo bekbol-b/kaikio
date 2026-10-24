@@ -8,6 +8,7 @@ import { ApiError } from "./api";
 import { isAppHost, isStaging } from "./hosts";
 import { applyTheme } from "./theme";
 import LoginPage from "./pages/LoginPage";
+import { ConfirmEmailPage, ForgotPage, ResetPage } from "./pages/PasswordPages";
 import CabinetLayout from "./pages/cabinet/CabinetLayout";
 import TodayPage from "./pages/cabinet/TodayPage";
 import CalendarPage from "./pages/cabinet/CalendarPage";
@@ -17,6 +18,7 @@ import ServicesPage from "./pages/cabinet/ServicesPage";
 import ProfilePage from "./pages/cabinet/ProfilePage";
 import SchedulePage from "./pages/cabinet/SchedulePage";
 import SharePage from "./pages/cabinet/SharePage";
+import AccountPage from "./pages/cabinet/AccountPage";
 import BookPage from "./pages/book/BookPage";
 import DonePage from "./pages/book/DonePage";
 
@@ -48,6 +50,9 @@ createRoot(document.getElementById("root")!).render(
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/forgot" element={<ForgotPage />} />
+          <Route path="/reset" element={<ResetPage />} />
+          <Route path="/confirm-email" element={<ConfirmEmailPage />} />
           <Route path="/" element={<CabinetLayout />}>
             <Route index element={<TodayPage />} />
             <Route path="calendar" element={<CalendarPage />} />
@@ -57,6 +62,7 @@ createRoot(document.getElementById("root")!).render(
             <Route path="profile" element={<ProfilePage />} />
             <Route path="schedule" element={<SchedulePage />} />
             <Route path="share" element={<SharePage />} />
+            <Route path="account" element={<AccountPage />} />
           </Route>
           <Route path="/b/:token" element={<DonePage />} />
           <Route path="/:slug" element={<BookPage />} />

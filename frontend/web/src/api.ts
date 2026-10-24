@@ -177,6 +177,12 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    // The session ended: expired, or the password or email was changed on
+    // another device. Back to sign-in instead of an error on every screen.
+    if (res.status === 401 && token && data.error === "token_invalid") {
+      setToken(null);
+      location.replace("/login");
+    }
     throw new ApiError(res.status, data.error ?? "internal", data.message ?? i18n.t("error_generic"));
   }
   return data as T;
@@ -186,6 +192,18 @@ export const api = {
   register: (email: string, password: string, locale: string) =>
     request<{ token: string; user: User }>("POST", "/api/register", { email, password, locale }),
   login: (email: string, password: string) => request<{ token: string; user: User }>("POST", "/api/login", { email, password }),
+  forgotPassword: (email: string) => request<void>("POST", "/api/password/forgot", { email }),
+  resetPassword: (token: string, password: string) =>
+    request<{ token: string; user: User }>("POST", "/api/password/reset", { token, password }),
+
+  me: () => request<User>("GET", "/api/me"),
+  // Returns a fresh token: the change signs out every other device.
+  changePassword: (current_password: string, new_password: string) =>
+    request<{ token: string; user: User }>("POST", "/api/me/password", { current_password, new_password }),
+  // Only sends a confirmation link to the new address.
+  changeEmail: (email: string, password: string) =>
+    request<{ pending_email: string }>("POST", "/api/me/email", { email, password }),
+  confirmEmail: (token: string) => request<{ token: string; user: User }>("POST", "/api/email/confirm", { token }),
 
   master: () => request<Master>("GET", "/api/master"),
   saveMaster: (m: MasterInput) => request<Master>("PUT", "/api/master", m),

@@ -15,7 +15,7 @@ func TestManualBookingAndClients(t *testing.T) {
 	var auth struct {
 		Token string `json:"token"`
 	}
-	m.do("POST", "/api/register", map[string]string{"email": "aiza@example.com", "password": "password123"}, http.StatusCreated, &auth)
+	m.do("POST", "/api/register", map[string]string{"email": "aiza@example.com", "password": "nails-in-osh-2026"}, http.StatusCreated, &auth)
 	m.token = auth.Token
 	m.do("PUT", "/api/master", map[string]string{"slug": "aiza-nails", "display_name": "Aiza"}, http.StatusCreated, nil)
 	var svc struct {

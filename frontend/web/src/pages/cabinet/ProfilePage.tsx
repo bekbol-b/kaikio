@@ -23,6 +23,7 @@ export default function ProfilePage() {
   const { t } = useTranslation();
   const master = useMaster();
   const schedule = useQuery({ queryKey: ["schedule"], queryFn: api.schedule });
+  const me = useQuery({ queryKey: ["me"], queryFn: api.me });
   const url = publicURL(master.slug);
   const short = t("weekdays_short", { returnObjects: true }) as string[];
 
@@ -38,6 +39,7 @@ export default function ProfilePage() {
           title={t("working_hours")}
           sub={schedule.data ? hoursSummary(schedule.data.working_hours, short) || t("no_hours") : ""}
         />
+        <RowLink to="/account" title={t("account_security")} sub={me.data?.email ?? ""} />
         <div className="flex min-h-14 items-center justify-between rounded-[14px] bg-surface px-4">
           <span className="text-[15px]">{t("app_language")}</span>
           <LangSwitch className="text-sm" />

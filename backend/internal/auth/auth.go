@@ -1,6 +1,9 @@
 package auth
 
 import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"time"
 
@@ -25,13 +28,17 @@ func CheckPassword(hash, password string) bool {
 type Claims struct {
 	UserID int64  `json:"user_id"`
 	Email  string `json:"email"`
+	// Version is users.token_version at issue time. Changing the password
+	// or email bumps it, which signs out every other device.
+	Version int `json:"ver"`
 	jwt.RegisteredClaims
 }
 
-func GenerateToken(secret string, userID int64, email string) (string, error) {
+func GenerateToken(secret string, userID int64, email string, version int) (string, error) {
 	claims := Claims{
-		UserID: userID,
-		Email:  email,
+		UserID:  userID,
+		Email:   email,
+		Version: version,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(24 * time.Hour)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
@@ -53,4 +60,18 @@ func ParseToken(secret, tokenStr string) (*Claims, error) {
 		return nil, ErrInvalidToken
 	}
 	return claims, nil
+}
+
+// NewResetToken returns a random token for a password reset link and the
+// hash to store instead of it.
+func NewResetToken() (token, hash string) {
+	b := make([]byte, 32)
+	rand.Read(b)
+	token = hex.EncodeToString(b)
+	return token, HashResetToken(token)
+}
+
+func HashResetToken(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
 }

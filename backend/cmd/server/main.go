@@ -10,6 +10,7 @@ import (
 	"kaikio/internal/config"
 	"kaikio/internal/db"
 	"kaikio/internal/handlers"
+	"kaikio/internal/mail"
 	"kaikio/internal/middleware"
 )
 
@@ -30,11 +31,18 @@ func main() {
 	}
 	log.Println("migrations applied")
 
-	authHandler := handlers.NewAuthHandler(pool, cfg.JWTSecret)
+	var sender mail.Sender = mail.Log{}
+	if cfg.ResendAPIKey != "" {
+		sender = mail.Resend{APIKey: cfg.ResendAPIKey, From: cfg.MailFrom, ReplyTo: cfg.MailReplyTo}
+	} else {
+		log.Println("RESEND_API_KEY not set: emails are written to the log instead of being sent")
+	}
+
+	authHandler := handlers.NewAuthHandler(pool, cfg.JWTSecret, sender, cfg.AppURL)
 	master := handlers.NewMasterHandler(pool)
 	public := handlers.NewPublicHandler(pool)
 	page := handlers.NewPageHandler(pool, handlers.CachedShell(cfg.WebIndexURL), cfg.PublicURL)
-	requireAuth := middleware.RequireAuth(cfg.JWTSecret)
+	requireAuth := middleware.RequireAuth(cfg.JWTSecret, pool)
 	authed := func(h http.HandlerFunc) http.Handler { return requireAuth(h) }
 
 	mux := http.NewServeMux()
@@ -45,6 +53,11 @@ func main() {
 	mux.HandleFunc("POST /api/register", authHandler.Register)
 	mux.HandleFunc("POST /api/login", authHandler.Login)
 	mux.Handle("GET /api/me", authed(authHandler.Me))
+	mux.Handle("POST /api/me/password", authed(authHandler.ChangePassword))
+	mux.Handle("POST /api/me/email", authed(authHandler.ChangeEmail))
+	mux.HandleFunc("POST /api/email/confirm", authHandler.ConfirmEmail)
+	mux.HandleFunc("POST /api/password/forgot", authHandler.ForgotPassword)
+	mux.HandleFunc("POST /api/password/reset", authHandler.ResetPassword)
 
 	// Master cabinet
 	mux.Handle("GET /api/master", authed(master.GetProfile))

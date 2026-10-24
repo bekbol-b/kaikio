@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"kaikio/internal/db"
+	"kaikio/internal/mail"
 	"kaikio/internal/middleware"
 )
 
@@ -23,6 +24,32 @@ import (
 //
 //	KAIKIO_TEST_DATABASE_URL=postgres://test@localhost:5433/kaikio_test go test ./...
 func testServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	srv, _ := testServerWithMail(t)
+	return srv
+}
+
+// mailbox is a mail.Sender that keeps messages for the test to read.
+type mailbox chan mail.Message
+
+func (b mailbox) Send(_ context.Context, m mail.Message) error {
+	b <- m
+	return nil
+}
+
+// next waits for the next email sent in the background.
+func (b mailbox) next(t *testing.T) mail.Message {
+	t.Helper()
+	select {
+	case m := <-b:
+		return m
+	case <-time.After(5 * time.Second):
+		t.Fatal("no email sent")
+		return mail.Message{}
+	}
+}
+
+func testServerWithMail(t *testing.T) (*httptest.Server, mailbox) {
 	t.Helper()
 	dsn := os.Getenv("KAIKIO_TEST_DATABASE_URL")
 	if dsn == "" {
@@ -42,15 +69,23 @@ func testServer(t *testing.T) *httptest.Server {
 	}
 
 	const secret = "test-secret"
-	authH := NewAuthHandler(pool, secret)
+	box := make(mailbox, 10)
+	authH := NewAuthHandler(pool, secret, box, "https://app.example.com")
 	master := NewMasterHandler(pool)
 	public := NewPublicHandler(pool)
 	shell := appShell(t)
 	page := NewPageHandler(pool, func(context.Context) (string, error) { return shell, nil }, "https://kaikio.com")
-	authed := func(h http.HandlerFunc) http.Handler { return middleware.RequireAuth(secret)(h) }
+	authed := func(h http.HandlerFunc) http.Handler { return middleware.RequireAuth(secret, pool)(h) }
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/register", authH.Register)
+	mux.HandleFunc("POST /api/login", authH.Login)
+	mux.Handle("GET /api/me", authed(authH.Me))
+	mux.Handle("POST /api/me/password", authed(authH.ChangePassword))
+	mux.Handle("POST /api/me/email", authed(authH.ChangeEmail))
+	mux.HandleFunc("POST /api/email/confirm", authH.ConfirmEmail)
+	mux.HandleFunc("POST /api/password/forgot", authH.ForgotPassword)
+	mux.HandleFunc("POST /api/password/reset", authH.ResetPassword)
 	mux.Handle("PUT /api/master", authed(master.PutProfile))
 	mux.Handle("POST /api/master/services", authed(master.CreateService))
 	mux.Handle("GET /api/master/bookings", authed(master.ListBookings))
@@ -65,7 +100,7 @@ func testServer(t *testing.T) *httptest.Server {
 
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return srv
+	return srv, box
 }
 
 type client struct {
@@ -111,7 +146,7 @@ func TestBookingFlow(t *testing.T) {
 	var auth struct {
 		Token string `json:"token"`
 	}
-	m.do("POST", "/api/register", map[string]string{"email": "aiza@example.com", "password": "password123"}, http.StatusCreated, &auth)
+	m.do("POST", "/api/register", map[string]string{"email": "aiza@example.com", "password": "nails-in-osh-2026"}, http.StatusCreated, &auth)
 	m.token = auth.Token
 	m.do("PUT", "/api/master", map[string]string{"slug": "aiza-nails", "display_name": "Aiza"}, http.StatusCreated, nil)
 	var svc struct {

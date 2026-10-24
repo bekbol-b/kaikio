@@ -43,7 +43,9 @@ docker compose -f docker-compose.staging.yml --env-file .env.staging up -d --bui
 Ошибки приходят как `{"error": "<код>", "message": "<текст>"}`, текст на языке из `?lang=`, `X-Lang` или `Accept-Language` (ky, ru, en).
 
 - `GET /health`
-- `POST /api/register`, `POST /api/login`, `GET /api/me`
+- `POST /api/register`, `POST /api/login`, `GET /api/me`, `POST /api/me/password`, `POST /api/me/email` (отправляет ссылку на новый адрес), `POST /api/email/confirm`
+- Восстановление пароля: `POST /api/password/forgot` (всегда 204), `POST /api/password/reset`
+- Вход, регистрация и восстановление ограничены по IP и email, при превышении 429 с `Retry-After`
 - Кабинет мастера (нужен `Authorization: Bearer <token>`):
   `GET|PUT /api/master`, `GET|POST /api/master/services`, `PUT|DELETE /api/master/services/{id}`,
   `GET /api/master/schedule`, `PUT /api/master/schedule/hours`, `POST /api/master/time-off`, `DELETE /api/master/time-off/{id}`,

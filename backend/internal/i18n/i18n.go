@@ -80,6 +80,46 @@ var messages = map[string]map[string]string{
 		"ru": "Пароль должен быть не короче 8 символов",
 		"en": "Password must be at least 8 characters",
 	},
+	"password_long": {
+		"ky": "Сырсөз өтө узун, кыскартыңыз",
+		"ru": "Пароль слишком длинный, сократите его",
+		"en": "Password is too long, make it shorter",
+	},
+	"password_common": {
+		"ky": "Бул сырсөз өтө жөнөкөй жана көп колдонулат, башкасын ойлоп табыңыз",
+		"ru": "Этот пароль слишком простой и часто встречается, придумайте другой",
+		"en": "This password is too common, choose another one",
+	},
+	"password_like_email": {
+		"ky": "Сырсөздө email дарегиңиз болбошу керек",
+		"ru": "Пароль не должен совпадать с email или содержать его",
+		"en": "Password must not match or contain your email",
+	},
+	"current_password_wrong": {
+		"ky": "Учурдагы сырсөз туура эмес",
+		"ru": "Текущий пароль введён неверно",
+		"en": "Current password is incorrect",
+	},
+	"reset_link_invalid": {
+		"ky": "Шилтеменин мөөнөтү бүткөн же ал колдонулган, жаңысын сураңыз",
+		"ru": "Ссылка устарела или уже использована, запросите новую",
+		"en": "This link has expired or was already used, request a new one",
+	},
+	"email_same": {
+		"ky": "Бул сиздин учурдагы email дарегиңиз",
+		"ru": "Это ваш текущий email",
+		"en": "This is your current email",
+	},
+	"email_link_invalid": {
+		"ky": "Шилтеменин мөөнөтү бүткөн же ал колдонулган. Email дарегин профилден кайра алмаштырыңыз",
+		"ru": "Ссылка устарела или уже использована. Смените email в профиле ещё раз",
+		"en": "This link has expired or was already used. Change the email in your profile again",
+	},
+	"too_many_attempts": {
+		"ky": "Аракет өтө көп болду, бир аз күтүп, кайра аракет кылыңыз",
+		"ru": "Слишком много попыток, подождите немного и попробуйте снова",
+		"en": "Too many attempts, wait a bit and try again",
+	},
 	"email_taken": {
 		"ky": "Бул email мурунтан катталган",
 		"ru": "Этот email уже зарегистрирован",

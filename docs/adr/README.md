@@ -12,3 +12,4 @@
 | [0004](0004-hosting.md) | Хостинг на Mac через Cloudflare Tunnel, VPS перед пилотом | Принято |
 | [0005](0005-workflow.md) | GitHub Issues, trunk-based, PR + CI, документация в репо | Принято |
 | [0006](0006-qr-code.md) | QR-код страницы мастера на клиенте через `qrcode` | Принято |
+| [0007](0007-account-security.md) | Письма через Resend, лимиты попыток в памяти, версия токена | Принято |

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, setToken } from "../api";
@@ -74,6 +74,14 @@ export default function LoginPage() {
         <Button type="submit" size="lg" disabled={submit.isPending}>
           {mode === "login" ? t("login") : t("create_account")}
         </Button>
+        {mode === "login" && (
+          <Link
+            to={email ? `/forgot?email=${encodeURIComponent(email)}` : "/forgot"}
+            className="self-center py-2 text-sm text-muted hover:text-ink"
+          >
+            {t("forgot_password")}
+          </Link>
+        )}
       </form>
     </div>
   );
