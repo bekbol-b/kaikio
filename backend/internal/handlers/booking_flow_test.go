@@ -88,6 +88,8 @@ func testServerWithMail(t *testing.T) (*httptest.Server, mailbox) {
 	mux.HandleFunc("POST /api/password/reset", authH.ResetPassword)
 	mux.Handle("PUT /api/master", authed(master.PutProfile))
 	mux.Handle("POST /api/master/services", authed(master.CreateService))
+	mux.Handle("GET /api/master/schedule", authed(master.GetSchedule))
+	mux.Handle("PUT /api/master/schedule/hours", authed(master.PutWorkingHours))
 	mux.Handle("GET /api/master/bookings", authed(master.ListBookings))
 	mux.Handle("POST /api/master/bookings", authed(master.CreateBooking))
 	mux.Handle("GET /api/master/clients", authed(master.ListClients))

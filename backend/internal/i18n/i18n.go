@@ -210,6 +210,11 @@ var messages = map[string]map[string]string{
 		"ru": "Некорректные часы работы или интервалы пересекаются",
 		"en": "Invalid working hours or overlapping intervals",
 	},
+	"cycle_invalid": {
+		"ky": "Смена графиги туура эмес: 1ден 14кө чейинки иш жана дем алыш күндөрү жана биринчи иш күнү керек",
+		"ru": "Некорректный сменный график: нужно от 1 до 14 рабочих и выходных дней и дата первого рабочего дня",
+		"en": "Invalid shift pattern: it needs 1 to 14 working days and days off, and the date of the first working day",
+	},
 	"time_off_invalid": {
 		"ky": "Дем алыш мезгили туура эмес",
 		"ru": "Некорректный период отдыха",

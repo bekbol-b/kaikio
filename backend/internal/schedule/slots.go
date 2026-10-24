@@ -20,10 +20,33 @@ type Busy struct {
 	Start, End time.Time
 }
 
+// Cycle is a shift pattern like 2/2: On working days, then Off days off,
+// counted from Start. Weekly hours still give the times of a working day;
+// the cycle only says which days work. The zero Cycle means every day
+// follows the weekly hours.
+type Cycle struct {
+	On, Off int
+	Start   time.Time // a working day, the first of a run of On; only Y/M/D matter
+}
+
+// Works reports whether day is a working day of the cycle.
+func (c Cycle) Works(day time.Time) bool {
+	if c.On <= 0 || c.Off <= 0 {
+		return true
+	}
+	y, m, d := c.Start.Date()
+	start := time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+	y, m, d = day.Date()
+	n := int(time.Date(y, m, d, 0, 0, 0, 0, time.UTC).Sub(start).Hours() / 24)
+	period := c.On + c.Off
+	return ((n%period)+period)%period < c.On
+}
+
 type SlotsInput struct {
 	Date     time.Time // any time on the wanted day; only its Y/M/D in Loc matter
 	Loc      *time.Location
 	Hours    []Interval
+	Cycle    Cycle
 	Busy     []Busy
 	Duration time.Duration
 	Step     time.Duration
@@ -50,7 +73,7 @@ func Slots(in SlotsInput) []time.Time {
 
 	var out []time.Time
 	for _, iv := range in.Hours {
-		if iv.Weekday != wd {
+		if iv.Weekday != wd || !in.Cycle.Works(day) {
 			continue
 		}
 		ivStart := time.Date(y, m, d, iv.StartMin/60, iv.StartMin%60, 0, 0, in.Loc)
@@ -157,7 +180,7 @@ func DayLoad(in SlotsInput) (open, busy []Span) {
 
 	open = []Span{}
 	for _, iv := range in.Hours {
-		if iv.Weekday == wd {
+		if iv.Weekday == wd && in.Cycle.Works(day) {
 			open = append(open, Span{iv.StartMin, iv.EndMin})
 		}
 	}

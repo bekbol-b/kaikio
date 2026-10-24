@@ -294,9 +294,21 @@ func (h *MasterHandler) DeleteService(w http.ResponseWriter, r *http.Request) {
 
 type scheduleResponse struct {
 	Timezone     string                `json:"timezone"`
+	Template     string                `json:"template"`
+	Cycle        *cycleJSON            `json:"cycle"`
 	WorkingHours []models.WorkingHours `json:"working_hours"`
 	TimeOff      []models.TimeOff      `json:"time_off"`
 }
+
+// cycleJSON is a shift pattern: On working days, then Off days off,
+// starting with a working day on Start (YYYY-MM-DD).
+type cycleJSON struct {
+	On    int    `json:"on"`
+	Off   int    `json:"off"`
+	Start string `json:"start"`
+}
+
+var scheduleTemplates = map[string]bool{"5/2": true, "6/1": true, "2/2": true, "evening": true, "custom": true}
 
 func (h *MasterHandler) GetSchedule(w http.ResponseWriter, r *http.Request) {
 	m := h.current(w, r)
@@ -309,7 +321,11 @@ func (h *MasterHandler) GetSchedule(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, r, http.StatusInternalServerError, "internal")
 		return
 	}
-	resp := scheduleResponse{Timezone: m.Timezone, WorkingHours: []models.WorkingHours{}, TimeOff: []models.TimeOff{}}
+	resp := scheduleResponse{Timezone: m.Timezone, Template: m.ScheduleTemplate,
+		WorkingHours: []models.WorkingHours{}, TimeOff: []models.TimeOff{}}
+	if c := masterCycle(m); c.On > 0 {
+		resp.Cycle = &cycleJSON{On: c.On, Off: c.Off, Start: c.Start.Format(time.DateOnly)}
+	}
 	for _, iv := range hours {
 		resp.WorkingHours = append(resp.WorkingHours, models.WorkingHours{
 			Weekday: iv.Weekday, Start: schedule.FormatHHMM(iv.StartMin), End: schedule.FormatHHMM(iv.EndMin),
@@ -333,7 +349,8 @@ func (h *MasterHandler) GetSchedule(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, resp)
 }
 
-// PutWorkingHours replaces the whole weekly schedule.
+// PutWorkingHours replaces the whole weekly schedule, the template it came
+// from and the shift cycle. Without a cycle every week follows the hours.
 func (h *MasterHandler) PutWorkingHours(w http.ResponseWriter, r *http.Request) {
 	m := h.current(w, r)
 	if m == nil {
@@ -341,9 +358,31 @@ func (h *MasterHandler) PutWorkingHours(w http.ResponseWriter, r *http.Request) 
 	}
 	var req struct {
 		WorkingHours []models.WorkingHours `json:"working_hours"`
+		Template     string                `json:"template"`
+		Cycle        *cycleJSON            `json:"cycle"`
 	}
 	if err := httpx.Decode(r, &req); err != nil {
 		httpx.Error(w, r, http.StatusBadRequest, "invalid_body")
+		return
+	}
+	if req.Template == "" {
+		req.Template = "custom"
+	}
+	if !scheduleTemplates[req.Template] {
+		httpx.Error(w, r, http.StatusBadRequest, "invalid_body")
+		return
+	}
+	var cycleOn, cycleOff *int
+	var cycleStart *time.Time
+	if c := req.Cycle; c != nil {
+		start, err := time.Parse(time.DateOnly, c.Start)
+		if err != nil || c.On < 1 || c.On > 14 || c.Off < 1 || c.Off > 14 {
+			httpx.Error(w, r, http.StatusBadRequest, "cycle_invalid")
+			return
+		}
+		cycleOn, cycleOff, cycleStart = &c.On, &c.Off, &start
+	} else if req.Template == "2/2" {
+		httpx.Error(w, r, http.StatusBadRequest, "cycle_invalid")
 		return
 	}
 	var ivs []schedule.Interval
@@ -368,6 +407,12 @@ func (h *MasterHandler) PutWorkingHours(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `UPDATE masters SET schedule_template = $2, cycle_on = $3, cycle_off = $4,
+		cycle_start = $5, updated_at = now() WHERE id = $1`,
+		m.ID, req.Template, cycleOn, cycleOff, cycleStart); err != nil {
+		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		return
+	}
 	if _, err := tx.Exec(ctx, `DELETE FROM working_hours WHERE master_id = $1`, m.ID); err != nil {
 		httpx.Error(w, r, http.StatusInternalServerError, "internal")
 		return

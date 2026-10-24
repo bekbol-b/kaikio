@@ -1,12 +1,13 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { api, type Schedule, type TimeOff, type WorkingHours } from "../../api";
-import { Button, ErrorText, Field, IconButton, Input, Spinner, Toggle } from "../../components/ui";
-import { addDays, fmtDayMonth } from "../../time";
+import { api, type Cycle, type Schedule, type ScheduleTemplate, type TimeOff, type WorkingHours } from "../../api";
+import { Button, Chip, cx, ErrorText, Field, IconButton, Input, Spinner, Toggle } from "../../components/ui";
+import { addDays, cycleWorks, dayOfMonth, fmtDayMonth, fmtWeekdayShort, ymd } from "../../time";
 import { useMaster } from "./CabinetLayout";
 
-type Week = Record<number, { start: string; end: string }[]>;
+type Interval = { start: string; end: string };
+type Week = Record<number, Interval[]>;
 
 function toWeek(hours: WorkingHours[]): Week {
   const week: Week = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [] };
@@ -19,7 +20,7 @@ const toHHMM = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${
 
 // Adds a break: splits the last interval around a one-hour lunch (13:00 when
 // it fits), or appends an hour after the last interval when it's too short.
-function withBreak(ivs: { start: string; end: string }[]) {
+function withBreak(ivs: Interval[]) {
   const last = ivs[ivs.length - 1];
   const s = toMin(last.start);
   const e = toMin(last.end);
@@ -41,7 +42,6 @@ export default function SchedulePage() {
         <IconButton icon="back" label={t("back")} to="/profile" />
       </div>
       <h1 className="display px-5 pt-5 text-[32px]">{t("working_hours")}</h1>
-      <p className="px-5 pt-2 text-[15px] text-muted">{t("hours_hint")}</p>
       {schedule.isPending && <Spinner />}
       <div className="px-5">
         <ErrorText error={schedule.error} />
@@ -56,20 +56,47 @@ export default function SchedulePage() {
   );
 }
 
+const DAY: Interval = { start: "10:00", end: "19:00" };
+const days = (ds: number[], iv: Interval): Week =>
+  Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((d) => [d, ds.includes(d) ? [iv] : []])) as Week;
+
+// What picking a template does to the week. "custom" keeps whatever is there.
+const PRESETS: Record<Exclude<ScheduleTemplate, "custom">, () => Week> = {
+  "5/2": () => days([1, 2, 3, 4, 5], DAY),
+  "6/1": () => days([1, 2, 3, 4, 5, 6], DAY),
+  "2/2": () => days([1, 2, 3, 4, 5, 6, 7], { start: "10:00", end: "20:00" }),
+  evening: () => days([1, 2, 3, 4, 5, 6], { start: "18:00", end: "21:00" }),
+};
+const TEMPLATES: ScheduleTemplate[] = ["5/2", "6/1", "2/2", "evening", "custom"];
+
 function HoursForm({ schedule }: { schedule: Schedule }) {
   const { t } = useTranslation();
+  const { timezone: tz } = useMaster();
   const qc = useQueryClient();
+  const today = ymd(new Date(), tz);
+  const [template, setTemplate] = useState<ScheduleTemplate>(schedule.template);
   const [week, setWeek] = useState<Week>(() => toWeek(schedule.working_hours));
+  const [cycleStart, setCycleStart] = useState(schedule.cycle?.start ?? today);
   const [saved, setSaved] = useState(false);
-  useEffect(() => setWeek(toWeek(schedule.working_hours)), [schedule.working_hours]);
+  useEffect(() => {
+    setTemplate(schedule.template);
+    setWeek(toWeek(schedule.working_hours));
+    if (schedule.cycle) setCycleStart(schedule.cycle.start);
+  }, [schedule]);
+
+  const shift = template === "2/2";
+  const cycle = shift ? { on: 2, off: 2, start: cycleStart } : null;
 
   const save = useMutation({
     mutationFn: () =>
-      api.saveHours(
-        Object.entries(week).flatMap(([d, ivs]) =>
-          ivs.map((iv) => ({ weekday: Number(d), start: iv.start, end: iv.end === "23:59" ? "24:00" : iv.end })),
+      api.saveHours({
+        template,
+        cycle,
+        // A shift works the same hours whatever the weekday.
+        working_hours: (shift ? Object.keys(week).map((d) => [d, week[1]] as const) : Object.entries(week)).flatMap(
+          ([d, ivs]) => ivs.map((iv) => ({ weekday: Number(d), start: iv.start, end: iv.end === "23:59" ? "24:00" : iv.end })),
         ),
-      ),
+      }),
     onSuccess: (s) => {
       qc.setQueryData(["schedule"], s);
       qc.invalidateQueries({ queryKey: ["slots"] });
@@ -78,7 +105,16 @@ function HoursForm({ schedule }: { schedule: Schedule }) {
     },
   });
 
-  const update = (d: number, ivs: { start: string; end: string }[]) => setWeek((w) => ({ ...w, [d]: ivs }));
+  function pick(tpl: ScheduleTemplate) {
+    setTemplate(tpl);
+    if (tpl !== "custom") setWeek(PRESETS[tpl]());
+  }
+  const update = (d: number, ivs: Interval[]) => setWeek((w) => ({ ...w, [d]: ivs }));
+  // Turning a day on or off makes it a different week, so it's no longer the template.
+  const toggle = (d: number, ivs: Interval[]) => {
+    update(d, ivs);
+    setTemplate("custom");
+  };
   const weekdays = t("weekdays", { returnObjects: true }) as string[];
 
   function onSubmit(e: FormEvent) {
@@ -88,74 +124,114 @@ function HoursForm({ schedule }: { schedule: Schedule }) {
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col px-5 pt-5">
-      {[1, 2, 3, 4, 5, 6, 7].map((d) => {
-        const ivs = week[d];
-        return (
+      <div className="flex gap-1.5" role="radiogroup" aria-label={t("schedule_template")}>
+        {TEMPLATES.map((tpl) => (
+          <Chip key={tpl} className="min-w-0 flex-auto px-2.5" role="radio" aria-checked={template === tpl} active={template === tpl} onClick={() => pick(tpl)}>
+            {t(`tpl_${tpl.replace("/", "")}`)}
+          </Chip>
+        ))}
+      </div>
+      <p className="pt-3 text-[15px] text-muted">{t(shift ? "cycle_hint" : "hours_hint")}</p>
+
+      {shift ? (
+        <>
+          <div className="flex flex-col gap-2.5 border-b border-line py-3.5">
+            <span className="text-[15px]">{t("shift_hours")}</span>
+            <Intervals ivs={week[1]} onChange={(ivs) => update(1, ivs)} />
+          </div>
+          <div className="pt-4">
+            <Field label={t("cycle_start")}>
+              <Input type="date" required value={cycleStart} onChange={(e) => setCycleStart(e.target.value)} />
+            </Field>
+          </div>
+          {cycleStart && <CyclePreview cycle={{ on: 2, off: 2, start: cycleStart }} from={today} />}
+        </>
+      ) : (
+        [1, 2, 3, 4, 5, 6, 7].map((d) => (
           <div key={d} className="flex flex-col gap-2.5 border-b border-line py-3.5">
             <Toggle
               label={weekdays[d - 1]}
-              hint={ivs.length === 0 ? t("day_off") : undefined}
-              checked={ivs.length > 0}
-              onChange={(on) => update(d, on ? [{ start: "10:00", end: "19:00" }] : [])}
+              hint={week[d].length === 0 ? t("day_off") : undefined}
+              checked={week[d].length > 0}
+              onChange={(on) => toggle(d, on ? [DAY] : [])}
             />
-            {ivs.map((iv, i) => (
-              <div key={i} className="flex items-center gap-2">
-                <Input
-                  type="time"
-                  step={300}
-                  required
-                  aria-label={t("from")}
-                  className="flex-1"
-                  value={iv.start}
-                  onChange={(e) =>
-                    update(
-                      d,
-                      ivs.map((x, j) => (j === i ? { ...x, start: e.target.value } : x)),
-                    )
-                  }
-                />
-                <span className="text-muted">–</span>
-                <Input
-                  type="time"
-                  step={300}
-                  required
-                  aria-label={t("to_time")}
-                  className="flex-1"
-                  value={iv.end}
-                  onChange={(e) =>
-                    update(
-                      d,
-                      ivs.map((x, j) => (j === i ? { ...x, end: e.target.value } : x)),
-                    )
-                  }
-                />
-                {i > 0 && (
-                  <IconButton
-                    icon="close"
-                    label={t("delete")}
-                    onClick={() =>
-                      update(
-                        d,
-                        ivs.filter((_, j) => j !== i),
-                      )
-                    }
-                  />
-                )}
-              </div>
-            ))}
-            {ivs.length > 0 && (
-              <Button size="sm" variant="ghost" className="self-start" onClick={() => update(d, withBreak(ivs))}>
-                {t("add_interval")}
-              </Button>
-            )}
+            <Intervals ivs={week[d]} onChange={(ivs) => update(d, ivs)} />
           </div>
-        );
-      })}
+        ))
+      )}
       <ErrorText error={save.error} />
       <Button type="submit" size="lg" className="mt-5" disabled={save.isPending}>
         {saved ? t("saved") : t("save")}
       </Button>
     </form>
+  );
+}
+
+/** Time inputs for one day's intervals, with a button to add a break. */
+function Intervals({ ivs, onChange }: { ivs: Interval[]; onChange: (ivs: Interval[]) => void }) {
+  const { t } = useTranslation();
+  const set = (i: number, patch: Partial<Interval>) => onChange(ivs.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  return (
+    <>
+      {ivs.map((iv, i) => (
+        <div key={i} className="flex items-center gap-2">
+          <Input
+            type="time"
+            step={300}
+            required
+            aria-label={t("from")}
+            className="flex-1"
+            value={iv.start}
+            onChange={(e) => set(i, { start: e.target.value })}
+          />
+          <span className="text-muted">–</span>
+          <Input
+            type="time"
+            step={300}
+            required
+            aria-label={t("to_time")}
+            className="flex-1"
+            value={iv.end}
+            onChange={(e) => set(i, { end: e.target.value })}
+          />
+          {i > 0 && <IconButton icon="close" label={t("delete")} onClick={() => onChange(ivs.filter((_, j) => j !== i))} />}
+        </div>
+      ))}
+      {ivs.length > 0 && (
+        <Button size="sm" variant="ghost" className="self-start" onClick={() => onChange(withBreak(ivs))}>
+          {t("add_interval")}
+        </Button>
+      )}
+    </>
+  );
+}
+
+/** The next two weeks of a shift cycle, so the master can check it lines up with their real shifts. */
+function CyclePreview({ cycle, from }: { cycle: Cycle; from: string }) {
+  const { t } = useTranslation();
+  const dates = Array.from({ length: 14 }, (_, i) => addDays(from, i));
+  return (
+    <div className="flex flex-col gap-2 pt-4">
+      <span className="text-sm text-muted">{t("cycle_preview")}</span>
+      <div className="grid grid-cols-7 gap-1.5">
+        {dates.map((d) => {
+          const works = cycleWorks(cycle, d);
+          return (
+            <div
+              key={d}
+              className={cx(
+                "flex flex-col items-center rounded-[10px] py-1.5 text-xs",
+                works ? "bg-accent text-ink" : "bg-chip text-faint",
+              )}
+              title={works ? undefined : t("day_off")}
+            >
+              <span>{fmtWeekdayShort(d)}</span>
+              <span className="text-[15px] font-medium">{dayOfMonth(d)}</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 

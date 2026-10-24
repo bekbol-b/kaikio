@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, type Booking, type Schedule } from "../../api";
 import { Badge, ErrorText, Icon, PageTitle, Spinner, buttonCls, cx, EmptyState } from "../../components/ui";
-import { fmtDuration, fmtMoney, fmtTime, fmtWeekdayDate, hhmm, isoWeekday, minuteOfDay, waNumber, ymd } from "../../time";
+import { cycleWorks, fmtDuration, fmtMoney, fmtTime, fmtWeekdayDate, hhmm, isoWeekday, minuteOfDay, waNumber, ymd } from "../../time";
 import BookingSheet, { isCancelled, statusTone } from "./BookingSheet";
 import { CabinetTools, useMaster, useNewBooking } from "./CabinetLayout";
 import SetupCard from "./SetupCard";
@@ -27,6 +27,7 @@ function freeGaps(schedule: Schedule, bookings: Booking[], today: string, tz: st
   busy.sort((a, b) => a[0] - b[0]);
 
   const gaps: { start: number; end: number }[] = [];
+  if (!cycleWorks(schedule.cycle, today)) return gaps;
   const weekday = isoWeekday(today);
   for (const wh of schedule.working_hours.filter((h) => h.weekday === weekday)) {
     const end = wh.end === "24:00" ? 1440 : Number(wh.end.slice(0, 2)) * 60 + Number(wh.end.slice(3));

@@ -57,8 +57,19 @@ export interface TimeOff {
   reason: string;
 }
 
+export type ScheduleTemplate = "5/2" | "6/1" | "2/2" | "evening" | "custom";
+
+/** Shift pattern: `on` working days, then `off` days off, from `start` (a working day, YYYY-MM-DD). */
+export interface Cycle {
+  on: number;
+  off: number;
+  start: string;
+}
+
 export interface Schedule {
   timezone: string;
+  template: ScheduleTemplate;
+  cycle: Cycle | null;
   working_hours: WorkingHours[];
   time_off: TimeOff[];
 }
@@ -214,7 +225,8 @@ export const api = {
   deleteService: (id: number) => request<void>("DELETE", `/api/master/services/${id}`),
 
   schedule: () => request<Schedule>("GET", "/api/master/schedule"),
-  saveHours: (working_hours: WorkingHours[]) => request<Schedule>("PUT", "/api/master/schedule/hours", { working_hours }),
+  saveHours: (body: Pick<Schedule, "working_hours" | "template" | "cycle">) =>
+    request<Schedule>("PUT", "/api/master/schedule/hours", body),
   addTimeOff: (starts_at: string, ends_at: string, reason: string) =>
     request<TimeOff>("POST", "/api/master/time-off", { starts_at, ends_at, reason }),
   deleteTimeOff: (id: number) => request<void>("DELETE", `/api/master/time-off/${id}`),
