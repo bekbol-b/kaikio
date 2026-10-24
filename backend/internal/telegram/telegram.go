@@ -16,10 +16,25 @@ import (
 	"time"
 )
 
-// Bot sends a message to a chat.
+// Bot sends a message to a chat. SendMarkup also sets the keyboard under
+// the message box (see ShareContact and NoKeyboard).
 type Bot interface {
 	Send(ctx context.Context, chatID int64, text string) error
+	SendMarkup(ctx context.Context, chatID int64, text string, markup any) error
 }
+
+// ShareContact is a keyboard with one button that sends the person's own
+// phone number, which Telegram has verified.
+func ShareContact(label string) any {
+	return map[string]any{
+		"keyboard":          [][]map[string]any{{{"text": label, "request_contact": true}}},
+		"resize_keyboard":   true,
+		"one_time_keyboard": true,
+	}
+}
+
+// NoKeyboard takes a custom keyboard away.
+var NoKeyboard any = map[string]any{"remove_keyboard": true}
 
 // Update is the part of a Telegram update the bot reads.
 type Update struct {
@@ -33,9 +48,17 @@ type Message struct {
 	} `json:"chat"`
 	From *struct {
 		ID           int64  `json:"id"`
+		FirstName    string `json:"first_name"`
 		LanguageCode string `json:"language_code"`
 	} `json:"from"`
 	Text string `json:"text"`
+	// Contact is set when the person shares a phone number. It is their own,
+	// verified number only when UserID is the sender's ID.
+	Contact *struct {
+		PhoneNumber string `json:"phone_number"`
+		FirstName   string `json:"first_name"`
+		UserID      int64  `json:"user_id"`
+	} `json:"contact"`
 }
 
 // Client is a bot token's connection to api.telegram.org.
@@ -89,11 +112,19 @@ func (c Client) call(ctx context.Context, method string, params, out any) error 
 }
 
 func (c Client) Send(ctx context.Context, chatID int64, text string) error {
-	return c.call(ctx, "sendMessage", map[string]any{
+	return c.SendMarkup(ctx, chatID, text, nil)
+}
+
+func (c Client) SendMarkup(ctx context.Context, chatID int64, text string, markup any) error {
+	params := map[string]any{
 		"chat_id":                  chatID,
 		"text":                     text,
 		"disable_web_page_preview": true,
-	}, nil)
+	}
+	if markup != nil {
+		params["reply_markup"] = markup
+	}
+	return c.call(ctx, "sendMessage", params, nil)
 }
 
 // Username is the bot's @name, for t.me links.
@@ -145,4 +176,8 @@ type Log struct{}
 func (Log) Send(_ context.Context, chatID int64, text string) error {
 	log.Printf("telegram (not sent, no TELEGRAM_BOT_TOKEN) chat=%d\n%s", chatID, text)
 	return nil
+}
+
+func (l Log) SendMarkup(ctx context.Context, chatID int64, text string, _ any) error {
+	return l.Send(ctx, chatID, text)
 }

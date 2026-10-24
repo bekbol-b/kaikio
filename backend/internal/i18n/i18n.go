@@ -240,6 +240,11 @@ var messages = map[string]map[string]string{
 		"ru": "Отзыв не найден",
 		"en": "Review not found",
 	},
+	"login_expired": {
+		"ky": "Кирүү шилтемесинин мөөнөтү өтүп калды, дагы бир жолу кириңиз",
+		"ru": "Время на вход истекло, попробуйте войти ещё раз",
+		"en": "The sign-in has expired, please try again",
+	},
 	"telegram_unavailable": {
 		"ky": "Telegram бот азырынча туташтырылган эмес",
 		"ru": "Telegram-бот пока не подключён",

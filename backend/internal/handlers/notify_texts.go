@@ -26,6 +26,11 @@ var botTexts = map[string]map[string]string{
 		"today":          "сегодня",
 		"tomorrow":       "завтра",
 		"open_booking":   "Запись: %s",
+		"login_share":    "Вход в Kaikio. Нажмите «Поделиться номером» внизу: по номеру найдём ваши записи у всех мастеров.\n\nЕсли вы сами не нажимали «Войти» на сайте, ничего не отправляйте.",
+		"login_button":   "Поделиться номером",
+		"login_done":     "Готово, вы вошли. Вернитесь в браузер: там уже ваши записи.",
+		"login_not_own":  "Нужен ваш собственный номер: нажмите кнопку «Поделиться номером» внизу.",
+		"login_expired":  "Ссылка для входа устарела. Нажмите «Войти через Telegram» на сайте ещё раз.",
 	},
 	"ky": {
 		"hello":          "Саламатсызбы! Бул Kaikio боту. Жазылуу тууралуу эскертме алуу үчүн жазылууңуздун барагын ачып, «Telegram аркылуу эскертүү» баскычын басыңыз.",
@@ -44,6 +49,11 @@ var botTexts = map[string]map[string]string{
 		"today":          "бүгүн",
 		"tomorrow":       "эртең",
 		"open_booking":   "Жазылуу: %s",
+		"login_share":    "Kaikio'го кирүү. Төмөндөгү «Номерди бөлүшүү» баскычын басыңыз: номер боюнча бардык чеберлердеги жазылууларыңызды табабыз.\n\nЭгер сайттан «Кирүү» баскычын өзүңүз баспасаңыз, эч нерсе жөнөтпөңүз.",
+		"login_button":   "Номерди бөлүшүү",
+		"login_done":     "Даяр, сиз кирдиңиз. Браузерге кайтыңыз: жазылууларыңыз ошол жерде.",
+		"login_not_own":  "Өзүңүздүн номериңиз керек: төмөндөгү «Номерди бөлүшүү» баскычын басыңыз.",
+		"login_expired":  "Кирүү шилтемесинин мөөнөтү өтүп калган. Сайттан «Telegram аркылуу кирүү» баскычын дагы бир жолу басыңыз.",
 	},
 	"en": {
 		"hello":          "Hi! This is the Kaikio bot. To get booking reminders, open your booking page and tap “Remind me in Telegram”.",
@@ -62,6 +72,11 @@ var botTexts = map[string]map[string]string{
 		"today":          "today",
 		"tomorrow":       "tomorrow",
 		"open_booking":   "Booking: %s",
+		"login_share":    "Signing in to Kaikio. Tap “Share my number” below: we'll find your bookings with every master by this number.\n\nIf you didn't tap “Sign in” on the website yourself, don't send anything.",
+		"login_button":   "Share my number",
+		"login_done":     "Done, you're signed in. Go back to the browser: your bookings are there.",
+		"login_not_own":  "We need your own number: tap “Share my number” below.",
+		"login_expired":  "This sign-in link has expired. Tap “Sign in with Telegram” on the website again.",
 	},
 }
 
