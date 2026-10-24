@@ -7,7 +7,7 @@ test("client opens a master's booking page", async ({ page, request }) => {
   const slug = `e2e-${id}`;
 
   const reg = await request.post("/api/register", {
-    data: { email: `${slug}@example.com`, password: "password123" },
+    data: { email: `${slug}@example.com`, password: "nails-in-osh-2026" },
   });
   expect(reg.status()).toBe(201);
   const { token } = await reg.json();

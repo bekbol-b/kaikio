@@ -35,7 +35,9 @@ Kaikio — монорепо из Go API, React-приложения и стат�
 - `internal/handlers` — хендлеры и SQL-запросы (`store.go`), по файлу на область: `auth`, `master` (кабинет), `public` (запись клиента).
 - `internal/schedule` — расчёт свободных слотов: рабочие интервалы недели минус перерывы, отпуска и занятые брони, с учётом шага, минимального времени до записи и горизонта. Чистые функции, всё время в часовом поясе мастера.
 - `internal/i18n` — коды ошибок и их тексты на ky/ru/en; язык из `?lang=`, `X-Lang` или `Accept-Language`.
-- `internal/auth`, `internal/middleware` — bcrypt, JWT, проверка токена.
+- `internal/auth`, `internal/middleware` — bcrypt, правила пароля, JWT с версией токена, проверка токена.
+- `internal/ratelimit` — лимиты попыток входа, регистрации и восстановления (в памяти, [ADR 0007](adr/0007-account-security.md)).
+- `internal/mail` — письма через Resend: ссылка восстановления пароля, уведомление о смене email. Без ключа пишет в лог.
 - `internal/db` — подключение и простой раннер миграций (`schema_migrations`).
 
 ## Ключевые решения

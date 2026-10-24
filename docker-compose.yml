@@ -33,6 +33,10 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-kikioki}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kikioki}
       POSTGRES_DB: ${POSTGRES_DB:-kikioki}
+      APP_URL: ${APP_URL:-https://app.kaikio.com}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      MAIL_FROM: ${MAIL_FROM:-Kaikio <noreply@kaikio.com>}
+      MAIL_REPLY_TO: ${MAIL_REPLY_TO:-}
     ports:
       - "${APP_PORT:-8080}:8080"
 

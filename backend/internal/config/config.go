@@ -13,6 +13,12 @@ type Config struct {
 	PostgresUser string
 	PostgresPass string
 	PostgresDB   string
+
+	// AppURL is the master cabinet's address, used in links inside emails.
+	AppURL       string
+	ResendAPIKey string
+	MailFrom     string
+	MailReplyTo  string
 }
 
 func Load() Config {
@@ -24,6 +30,10 @@ func Load() Config {
 		PostgresUser: getEnv("POSTGRES_USER", "kikioki"),
 		PostgresPass: getEnv("POSTGRES_PASSWORD", "kikioki"),
 		PostgresDB:   getEnv("POSTGRES_DB", "kikioki"),
+		AppURL:       getEnv("APP_URL", "http://localhost:5173"),
+		ResendAPIKey: getEnv("RESEND_API_KEY", ""),
+		MailFrom:     getEnv("MAIL_FROM", "Kaikio <noreply@kaikio.com>"),
+		MailReplyTo:  getEnv("MAIL_REPLY_TO", ""),
 	}
 }
 

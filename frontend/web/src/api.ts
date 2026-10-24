@@ -186,6 +186,16 @@ export const api = {
   register: (email: string, password: string, locale: string) =>
     request<{ token: string; user: User }>("POST", "/api/register", { email, password, locale }),
   login: (email: string, password: string) => request<{ token: string; user: User }>("POST", "/api/login", { email, password }),
+  forgotPassword: (email: string) => request<void>("POST", "/api/password/forgot", { email }),
+  resetPassword: (token: string, password: string) =>
+    request<{ token: string; user: User }>("POST", "/api/password/reset", { token, password }),
+
+  me: () => request<User>("GET", "/api/me"),
+  // Both return a fresh token: the change signs out every other device.
+  changePassword: (current_password: string, new_password: string) =>
+    request<{ token: string; user: User }>("POST", "/api/me/password", { current_password, new_password }),
+  changeEmail: (email: string, password: string) =>
+    request<{ token: string; user: User }>("POST", "/api/me/email", { email, password }),
 
   master: () => request<Master>("GET", "/api/master"),
   saveMaster: (m: MasterInput) => request<Master>("PUT", "/api/master", m),
