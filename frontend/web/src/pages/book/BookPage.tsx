@@ -9,6 +9,7 @@ import { Bird, Logo } from "../../components/Logo";
 import MasterHome from "./MasterHome";
 import ServiceView from "./ServiceView";
 import TimeStep from "./TimeStep";
+import { localize } from "../../translations";
 import ConfirmStep from "./ConfirmStep";
 
 // The client's booking flow on kaikio.com/<slug>. Each step is in the URL
@@ -74,7 +75,7 @@ export default function BookPage() {
     );
   }
 
-  const m = master.data;
+  const m = localize(master.data, i18n.language);
   const service = m.services.find((s) => String(s.id) === serviceParam) ?? null;
   // Every step keeps ?move, or the client would make a second booking instead of moving.
   const keep: Record<string, string> = moveToken ? { move: moveToken } : {};

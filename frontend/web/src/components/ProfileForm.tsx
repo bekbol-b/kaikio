@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from "react";
-import { ABOUT_BLOCKS, MAX_BLOCK } from "../blocks";
+import { ABOUT_BLOCKS, MAX_BLOCK, hasBlocks } from "../blocks";
+import { hasText } from "../translations";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { api, type Lang, type Master, type MasterInput } from "../api";
-import { Button, ErrorText, Field, Input, PhoneInput, Select, Textarea, Toggle, fullPhone, localPhone } from "./ui";
+import { api, type Lang, type Master, type MasterInput, type MasterText } from "../api";
+import { Button, ErrorText, Field, Input, PhoneInput, Select, TextLangTabs, Textarea, Toggle, fullPhone, localPhone } from "./ui";
 import { publicOrigin, shortURL } from "../hosts";
 
 const TRANSLIT: Record<string, string> = {
@@ -64,6 +65,7 @@ export default function ProfileForm({ master }: { master: Master | null }) {
     address: master?.address ?? "",
     bio: master?.bio ?? "",
     about: master?.about ?? {},
+    translations: master?.translations ?? {},
     instagram: master?.instagram ?? "",
     locale: master?.locale ?? (i18n.language as Lang),
     slot_step_min: master?.slot_step_min ?? 15,
@@ -84,6 +86,13 @@ export default function ProfileForm({ master }: { master: Master | null }) {
   });
 
   const set = <K extends keyof MasterInput>(k: K, v: MasterInput[K]) => setForm((f) => ({ ...f, [k]: v }));
+  // The bio and "about" in another language (#12). The tabs follow the saved
+  // main language, not the select below, until the form is saved.
+  const main = master?.locale ?? form.locale;
+  const [picked, setLang] = useState<Lang | null>(null);
+  const lang = picked ?? main;
+  const tr = lang === main ? null : (form.translations?.[lang] ?? {});
+  const setTr = (patch: MasterText) => set("translations", { ...form.translations, [lang]: { ...tr, ...patch } });
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -138,20 +147,51 @@ export default function ProfileForm({ master }: { master: Master | null }) {
       </Field>
       {master && (
         <>
-          <Field label={t("bio")} hint={t("bio_hint")}>
-            <Textarea rows={3} maxLength={1000} value={form.bio} onChange={(e) => set("bio", e.target.value)} />
-          </Field>
-          {ABOUT_BLOCKS.map((k) => (
-            <Field key={k} label={t(`block.${k}`)}>
-              <Textarea
-                rows={2}
-                maxLength={MAX_BLOCK}
-                placeholder={t(`block_ph.${k}`)}
-                value={form.about?.[k] ?? ""}
-                onChange={(e) => set("about", { ...form.about, [k]: e.target.value })}
-              />
-            </Field>
-          ))}
+          <TextLangTabs main={main} value={lang} onChange={setLang} filled={(l) => hasText(form.translations?.[l])} />
+          {tr ? (
+            <>
+              {form.bio.trim() && (
+                <Field label={t("bio")}>
+                  <Textarea
+                    rows={3}
+                    maxLength={1000}
+                    placeholder={form.bio}
+                    value={tr.bio ?? ""}
+                    onChange={(e) => setTr({ bio: e.target.value })}
+                  />
+                </Field>
+              )}
+              {ABOUT_BLOCKS.filter((k) => form.about?.[k]?.trim()).map((k) => (
+                <Field key={k} label={t(`block.${k}`)}>
+                  <Textarea
+                    rows={2}
+                    maxLength={MAX_BLOCK}
+                    placeholder={form.about?.[k]}
+                    value={tr.about?.[k] ?? ""}
+                    onChange={(e) => setTr({ about: { ...tr.about, [k]: e.target.value } })}
+                  />
+                </Field>
+              ))}
+              {!form.bio.trim() && !hasBlocks(form.about) && <p className="text-sm text-muted">{t("tr_nothing")}</p>}
+            </>
+          ) : (
+            <>
+              <Field label={t("bio")} hint={t("bio_hint")}>
+                <Textarea rows={3} maxLength={1000} value={form.bio} onChange={(e) => set("bio", e.target.value)} />
+              </Field>
+              {ABOUT_BLOCKS.map((k) => (
+                <Field key={k} label={t(`block.${k}`)}>
+                  <Textarea
+                    rows={2}
+                    maxLength={MAX_BLOCK}
+                    placeholder={t(`block_ph.${k}`)}
+                    value={form.about?.[k] ?? ""}
+                    onChange={(e) => set("about", { ...form.about, [k]: e.target.value })}
+                  />
+                </Field>
+              ))}
+            </>
+          )}
           <div className="grid grid-cols-2 gap-3">
             <Field label={t("locale")}>
               <Select value={form.locale} onChange={(e) => set("locale", e.target.value as Lang)}>

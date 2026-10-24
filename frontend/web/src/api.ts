@@ -5,6 +5,21 @@ import type { AboutBlock, Blocks, ServiceBlock } from "./blocks";
 
 export type Lang = "ky" | "ru" | "en";
 
+/** A master's texts in one more language (#12); empty fields fall back to the main text. */
+export interface MasterText {
+  bio?: string;
+  about?: Blocks<AboutBlock>;
+}
+
+/** A service's texts in one more language (#12). */
+export interface ServiceText {
+  name?: string;
+  description?: string;
+  details?: Blocks<ServiceBlock>;
+}
+
+export type Translations<T> = Partial<Record<Lang, T>>;
+
 export interface User {
   id: number;
   email: string;
@@ -18,6 +33,7 @@ export interface Master {
   display_name: string;
   bio: string;
   about: Blocks<AboutBlock>;
+  translations: Translations<MasterText>;
   phone: string;
   address: string;
   instagram: string;
@@ -32,13 +48,14 @@ export interface Master {
 export type MasterInput = Pick<
   Master,
   "slug" | "display_name" | "bio" | "phone" | "address" | "instagram" | "locale" | "slot_step_min" | "is_published"
-> & { about?: Blocks<AboutBlock> };
+> & { about?: Blocks<AboutBlock>; translations?: Translations<MasterText> };
 
 export interface Service {
   id: number;
   name: string;
   description: string;
   details: Blocks<ServiceBlock>;
+  translations: Translations<ServiceText>;
   price: number;
   duration_min: number;
   is_active: boolean;
@@ -169,6 +186,7 @@ export interface PublicMaster {
   display_name: string;
   bio: string;
   about: Blocks<AboutBlock>;
+  translations: Translations<MasterText>;
   phone: string;
   address: string;
   instagram: string;
