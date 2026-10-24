@@ -42,6 +42,7 @@ services:
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       MAIL_FROM: ${MAIL_FROM:-Kaikio <noreply@kaikio.com>}
       MAIL_REPLY_TO: ${MAIL_REPLY_TO:-}
+      PUBLIC_URL: https://staging.kaikio.com
 
   frontend:
     build: ./frontend

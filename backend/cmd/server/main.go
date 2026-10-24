@@ -41,6 +41,7 @@ func main() {
 	authHandler := handlers.NewAuthHandler(pool, cfg.JWTSecret, sender, cfg.AppURL)
 	master := handlers.NewMasterHandler(pool)
 	public := handlers.NewPublicHandler(pool)
+	page := handlers.NewPageHandler(pool, handlers.CachedShell(cfg.WebIndexURL), cfg.PublicURL)
 	requireAuth := middleware.RequireAuth(cfg.JWTSecret, pool)
 	authed := func(h http.HandlerFunc) http.Handler { return requireAuth(h) }
 
@@ -76,6 +77,7 @@ func main() {
 	mux.Handle("PUT /api/master/clients/{phone}/note", authed(master.PutClientNote))
 
 	// Public booking page
+	mux.HandleFunc("GET /api/public/pages/{slug}", page.MasterPage)
 	mux.HandleFunc("GET /api/public/masters/{slug}", public.GetMaster)
 	mux.HandleFunc("GET /api/public/masters/{slug}/slots", public.GetSlots)
 	mux.HandleFunc("POST /api/public/masters/{slug}/bookings", public.CreateBooking)

@@ -73,6 +73,8 @@ func testServerWithMail(t *testing.T) (*httptest.Server, mailbox) {
 	authH := NewAuthHandler(pool, secret, box, "https://app.example.com")
 	master := NewMasterHandler(pool)
 	public := NewPublicHandler(pool)
+	shell := appShell(t)
+	page := NewPageHandler(pool, func(context.Context) (string, error) { return shell, nil }, "https://kaikio.com")
 	authed := func(h http.HandlerFunc) http.Handler { return middleware.RequireAuth(secret, pool)(h) }
 
 	mux := http.NewServeMux()
@@ -92,6 +94,7 @@ func testServerWithMail(t *testing.T) (*httptest.Server, mailbox) {
 	mux.Handle("PUT /api/master/clients/{phone}/note", authed(master.PutClientNote))
 	mux.HandleFunc("GET /api/public/masters/{slug}/slots", public.GetSlots)
 	mux.HandleFunc("POST /api/public/masters/{slug}/bookings", public.CreateBooking)
+	mux.HandleFunc("GET /api/public/pages/{slug}", page.MasterPage)
 	mux.HandleFunc("POST /api/public/bookings/{token}/cancel", public.CancelBooking)
 
 	srv := httptest.NewServer(mux)
