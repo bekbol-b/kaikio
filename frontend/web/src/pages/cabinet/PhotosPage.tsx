@@ -83,6 +83,7 @@ export default function PhotosPage() {
             key={p.id}
             type="button"
             onClick={() => setOpen(p)}
+            aria-label={t("photo_n", { n: i + 1, count: list.length })}
             className="relative aspect-square cursor-pointer overflow-hidden rounded-[14px] bg-chip"
           >
             <img src={p.url} alt="" loading="lazy" className="h-full w-full object-cover" />

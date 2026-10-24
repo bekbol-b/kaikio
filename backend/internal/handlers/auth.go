@@ -149,6 +149,18 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	h.respondWithToken(w, r, http.StatusCreated, user)
 }
 
+// over answers 429 when key already has too many failed attempts in l,
+// without counting this one (see Limiter.Fail).
+func over(w http.ResponseWriter, r *http.Request, l *ratelimit.Limiter, key string) bool {
+	ok, wait := l.Check(key)
+	if ok {
+		return false
+	}
+	w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(wait.Seconds()))))
+	httpx.Error(w, r, http.StatusTooManyRequests, "too_many_attempts")
+	return true
+}
+
 type loginRequest struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
@@ -162,7 +174,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	req.Email = normalizeEmail(req.Email)
-	if limited(w, r, h.loginIP, ratelimit.ClientIP(r)) || limited(w, r, h.loginEmail, req.Email) {
+	if limited(w, r, h.loginIP, ratelimit.ClientIP(r)) || over(w, r, h.loginEmail, req.Email) {
 		return
 	}
 
@@ -174,6 +186,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
+			h.loginEmail.Fail(req.Email)
 			httpx.Error(w, r, http.StatusUnauthorized, "invalid_credentials")
 			return
 		}
@@ -182,6 +195,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !auth.CheckPassword(user.PasswordHash, req.Password) {
+		h.loginEmail.Fail(req.Email)
 		httpx.Error(w, r, http.StatusUnauthorized, "invalid_credentials")
 		return
 	}
@@ -249,7 +263,7 @@ func (h *AuthHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, r, http.StatusBadRequest, code)
 		return
 	}
-	if err := h.setPassword(r.Context(), &user, req.NewPassword); err != nil {
+	if err := h.setPassword(r.Context(), &user, req.NewPassword, ""); err != nil {
 		httpx.Error(w, r, http.StatusInternalServerError, "internal")
 		return
 	}
@@ -258,7 +272,12 @@ func (h *AuthHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 
 // setPassword stores a new hash, bumps the token version and burns any
 // reset and email-change links still out there.
-func (h *AuthHandler) setPassword(ctx context.Context, user *models.User, password string) error {
+// errLinkUsed: the reset link was used or expired while the request ran.
+var errLinkUsed = errors.New("reset link already used")
+
+// setPassword saves a new password and signs out every device. resetHash,
+// when set, is the reset link being used.
+func (h *AuthHandler) setPassword(ctx context.Context, user *models.User, password string, resetHash string) error {
 	hash, err := auth.HashPassword(password)
 	if err != nil {
 		return err
@@ -268,6 +287,18 @@ func (h *AuthHandler) setPassword(ctx context.Context, user *models.User, passwo
 		return err
 	}
 	defer tx.Rollback(ctx)
+	// A reset link is claimed here, so two requests with one link can't both
+	// set a password.
+	if resetHash != "" {
+		tag, err := tx.Exec(ctx, `UPDATE password_resets SET used_at = now()
+			WHERE token_hash = $1 AND user_id = $2 AND used_at IS NULL AND expires_at > now()`, resetHash, user.ID)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return errLinkUsed
+		}
+	}
 	if err := tx.QueryRow(ctx,
 		`UPDATE users SET password_hash = $2, token_version = token_version + 1
 		 WHERE id = $1 RETURNING token_version`, user.ID, hash,
@@ -326,6 +357,13 @@ func (h *AuthHandler) ChangeEmail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Only the newest link works: an older one may point to a mistyped address.
+	if _, err := h.DB.Exec(r.Context(),
+		`UPDATE email_changes SET used_at = now() WHERE user_id = $1 AND used_at IS NULL`, user.ID,
+	); err != nil {
+		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		return
+	}
 	token, hash := auth.NewResetToken()
 	if _, err := h.DB.Exec(r.Context(),
 		`INSERT INTO email_changes (user_id, new_email, token_hash, expires_at) VALUES ($1, $2, $3, $4)`,
@@ -505,7 +543,12 @@ func (h *AuthHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, r, http.StatusBadRequest, code)
 		return
 	}
-	if err := h.setPassword(r.Context(), &user, req.Password); err != nil {
+	err = h.setPassword(r.Context(), &user, req.Password, auth.HashResetToken(strings.TrimSpace(req.Token)))
+	if errors.Is(err, errLinkUsed) {
+		httpx.Error(w, r, http.StatusBadRequest, "reset_link_invalid")
+		return
+	}
+	if err != nil {
 		httpx.Error(w, r, http.StatusInternalServerError, "internal")
 		return
 	}

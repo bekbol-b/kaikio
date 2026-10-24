@@ -45,7 +45,7 @@ docker compose -f docker-compose.staging.yml --env-file .env.staging up -d --bui
 - `GET /health`
 - `POST /api/register`, `POST /api/login`, `GET /api/me`, `POST /api/me/password`, `POST /api/me/email` (отправляет ссылку на новый адрес), `POST /api/email/confirm`
 - Восстановление пароля: `POST /api/password/forgot` (всегда 204), `POST /api/password/reset`
-- Вход, регистрация и восстановление ограничены по IP и email, при превышении 429 с `Retry-After`
+- Лимиты попыток: вход по IP и по неудачным попыткам на email, восстановление по IP и email, регистрация по IP; при превышении 429 с `Retry-After`
 - Кабинет мастера (нужен `Authorization: Bearer <token>`):
   `GET|PUT /api/master`, `GET|POST /api/master/services`, `PUT|DELETE /api/master/services/{id}`,
   `GET /api/master/schedule`, `PUT /api/master/schedule/hours` (часы недели, `template`: `5/2`, `6/1`, `2/2`, `evening`, `custom`, и `cycle` `{on, off, start}` для сменного графика), `POST /api/master/time-off`, `DELETE /api/master/time-off/{id}`,

@@ -78,11 +78,14 @@ function HoursForm({ schedule }: { schedule: Schedule }) {
   const [week, setWeek] = useState<Week>(() => toWeek(schedule.working_hours));
   const [cycleStart, setCycleStart] = useState(schedule.cycle?.start ?? today);
   const [saved, setSaved] = useState(false);
+  // Reset to the saved hours only when they change on the server: adding a
+  // day off below refetches the schedule and must not wipe unsaved edits.
+  const savedKey = JSON.stringify([schedule.template, schedule.working_hours, schedule.cycle]);
   useEffect(() => {
     setTemplate(schedule.template);
     setWeek(toWeek(schedule.working_hours));
     if (schedule.cycle) setCycleStart(schedule.cycle.start);
-  }, [schedule]);
+  }, [savedKey]);
 
   const shift = template === "2/2";
   const cycle = shift ? { on: 2, off: 2, start: cycleStart } : null;

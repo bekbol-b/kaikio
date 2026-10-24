@@ -34,6 +34,21 @@ func New(limit int, per time.Duration) *Limiter {
 // Allow records an attempt for key. When the key is over its limit it
 // returns false and how long until the window resets.
 func (l *Limiter) Allow(key string) (bool, time.Duration) {
+	return l.check(key, true)
+}
+
+// Check is Allow without recording the attempt. Together with Fail it
+// counts only failed attempts, so successful logins never use up the limit.
+func (l *Limiter) Check(key string) (bool, time.Duration) {
+	return l.check(key, false)
+}
+
+// Fail records a failed attempt for key.
+func (l *Limiter) Fail(key string) {
+	l.check(key, true)
+}
+
+func (l *Limiter) check(key string, record bool) (bool, time.Duration) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := l.now()
@@ -47,7 +62,9 @@ func (l *Limiter) Allow(key string) (bool, time.Duration) {
 	if w.count >= l.limit {
 		return false, w.start.Add(l.window).Sub(now)
 	}
-	w.count++
+	if record {
+		w.count++
+	}
 	return true, 0
 }
 

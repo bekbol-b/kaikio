@@ -32,6 +32,7 @@ export default function SetupCard() {
   const master = useMaster();
   const services = useQuery({ queryKey: ["services"], queryFn: api.services });
   const schedule = useQuery({ queryKey: ["schedule"], queryFn: api.schedule });
+  const photos = useQuery({ queryKey: ["photos"], queryFn: api.photos });
   const shared = wasShared();
 
   if (!services.data || !schedule.data) return null;
@@ -47,10 +48,10 @@ export default function SetupCard() {
       to: "/services",
     },
     { done: schedule.data.working_hours.length > 0, title: t("setup_schedule"), sub: t("setup_schedule_hint"), to: "/schedule" },
-    { done: false, soon: true, title: t("setup_photos"), sub: t("setup_photos_hint") },
+    { done: (photos.data?.length ?? 0) > 0, title: t("setup_photos"), sub: t("setup_photos_hint"), to: "/photos" },
     { done: shared, title: t("setup_share"), sub: t("setup_share_hint"), to: "/share" },
   ];
-  const nextIndex = steps.findIndex((s) => !s.done && !s.soon);
+  const nextIndex = steps.findIndex((s) => !s.done);
 
   return (
     <section className="mx-5 mt-5 flex flex-col gap-3 rounded-2xl bg-surface p-4">
@@ -78,11 +79,7 @@ export default function SetupCard() {
                 <span className={cx("text-[15px]", s.done && "text-muted")}>{s.title}</span>
                 <span className="truncate text-[13px] text-muted">{s.sub}</span>
               </span>
-              {s.soon ? (
-                <span className="text-xs text-faint">{t("soon")}</span>
-              ) : (
-                !s.done && <Icon name="next" size={14} className="text-faint" strokeWidth={2} />
-              )}
+              {!s.done && <Icon name="next" size={14} className="text-faint" strokeWidth={2} />}
             </>
           );
           return (

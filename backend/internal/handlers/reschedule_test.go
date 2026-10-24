@@ -65,6 +65,12 @@ func TestMoveAndReschedule(t *testing.T) {
 		moved.MasterMessage != "Заболела, извините" || moved.ClientToken != first.CancelToken {
 		t.Fatalf("moved = %+v", moved)
 	}
+	// Moving back to the client's time is no longer a move.
+	m.do("POST", path+"/move", map[string]string{"starts_at": local(12)}, http.StatusOK, &moved)
+	if moved.MovedFrom != nil {
+		t.Fatalf("moved back = %+v", moved)
+	}
+	m.do("POST", path+"/move", map[string]string{"starts_at": local(16)}, http.StatusOK, &moved)
 	// A second move keeps the time the client chose.
 	m.do("POST", path+"/move", map[string]string{"starts_at": local(17)}, http.StatusOK, &moved)
 	if moved.MovedFrom == nil || !moved.MovedFrom.Equal(at(12, 0)) {

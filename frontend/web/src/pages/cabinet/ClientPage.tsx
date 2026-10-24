@@ -54,7 +54,7 @@ export default function ClientPage() {
 
       <div className="mx-5 mt-4 grid grid-cols-3 gap-1.5">
         <Stat value={String(c.visits)} label={t("visits_word", { count: c.visits })} />
-        <Stat value={fmtMoney(c.spent)} label={t("spent_total")} />
+        <Stat value={fmtMoney(c.spent, true)} label={t("spent_total")} />
         <Stat value={String(c.no_shows)} label={t("no_shows_word")} />
       </div>
 

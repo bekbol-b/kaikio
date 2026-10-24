@@ -632,13 +632,17 @@ func (h *MasterHandler) MoveBooking(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, r, http.StatusConflict, "booking_not_reschedulable")
 		return
 	}
-	// moved_from keeps the time the client originally chose across repeated moves.
+	// moved_from keeps the time the client originally chose across repeated
+	// moves, and is cleared when the booking goes back to that time. The
+	// status check repeats here in case the client cancelled meanwhile.
 	b, err := scanBooking(h.DB.QueryRow(ctx, `UPDATE bookings SET
-		moved_from = CASE WHEN $3 = starts_at THEN moved_from ELSE COALESCE(moved_from, starts_at) END,
+		moved_from = NULLIF(COALESCE(moved_from, starts_at), $3),
 		starts_at = $3, ends_at = $3 + duration_min * interval '1 minute',
 		master_message = $4, updated_at = now(), reminded_24h_at = NULL, reminded_2h_at = NULL
-		WHERE id = $1 AND master_id = $2 RETURNING `+bookingCols, id, m.ID, startsAt, req.Message))
+		WHERE id = $1 AND master_id = $2 AND status = 'confirmed' RETURNING `+bookingCols, id, m.ID, startsAt, req.Message))
 	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		httpx.Error(w, r, http.StatusConflict, "booking_not_reschedulable")
 	case pgCode(err) == pgExclusionViolation:
 		httpx.Error(w, r, http.StatusConflict, "slot_unavailable")
 	case err != nil:

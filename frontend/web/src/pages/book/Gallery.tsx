@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Photo } from "../../api";
-import { IconButton } from "../../components/ui";
+import { IconButton, useModalFocus } from "../../components/ui";
 
 /** The master's work: a strip of photos that opens full screen. */
 export default function Gallery({ photos, name }: { photos: Photo[]; name: string }) {
@@ -42,6 +42,8 @@ function Viewer({ photos, start, name, onClose }: { photos: Photo[]; start: numb
 
   const close = useRef(onClose);
   close.current = onClose;
+  const dialog = useRef<HTMLDivElement>(null);
+  useModalFocus(dialog, true);
 
   // Open on the tapped photo once; later re-renders must not jump back to it.
   useEffect(() => {
@@ -68,7 +70,9 @@ function Viewer({ photos, start, name, onClose }: { photos: Photo[]; start: numb
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col bg-[#0d0d0d]"
+      ref={dialog}
+      tabIndex={-1}
+      className="fixed inset-0 z-50 flex flex-col bg-[#0d0d0d] outline-none"
       role="dialog"
       aria-modal="true"
       aria-label={t("photos_public_title")}

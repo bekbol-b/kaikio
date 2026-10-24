@@ -128,15 +128,45 @@ func (h *MasterHandler) UploadPhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := Photo{URL: photoURL(key), Width: cfg.Width, Height: cfg.Height}
-	err = h.DB.QueryRow(ctx, `INSERT INTO master_photos (master_id, storage_key, width, height, sort_order)
-		VALUES ($1, $2, $3, $4, (SELECT COALESCE(max(sort_order), -1) + 1 FROM master_photos WHERE master_id = $1))
-		RETURNING id`, m.ID, key, cfg.Width, cfg.Height).Scan(&p.ID)
+	err = h.insertPhoto(ctx, m.ID, key, &p)
 	if err != nil {
 		h.Photos.Delete(ctx, key)
+		if errors.Is(err, errPhotosLimit) {
+			httpx.Error(w, r, http.StatusConflict, "photos_limit")
+			return
+		}
 		httpx.Error(w, r, http.StatusInternalServerError, "internal")
 		return
 	}
 	httpx.JSON(w, http.StatusCreated, p)
+}
+
+var errPhotosLimit = errors.New("photos limit reached")
+
+// insertPhoto adds the photo last. The master row is locked so that two
+// uploads at once can't both pass the limit.
+func (h *MasterHandler) insertPhoto(ctx context.Context, masterID int64, key string, p *Photo) error {
+	tx, err := h.DB.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	var count int
+	err = tx.QueryRow(ctx, `SELECT (SELECT count(*) FROM master_photos WHERE master_id = $1)
+		FROM masters WHERE id = $1 FOR UPDATE`, masterID).Scan(&count)
+	if err != nil {
+		return err
+	}
+	if count >= maxPhotos {
+		return errPhotosLimit
+	}
+	err = tx.QueryRow(ctx, `INSERT INTO master_photos (master_id, storage_key, width, height, sort_order)
+		VALUES ($1, $2, $3, $4, (SELECT COALESCE(max(sort_order), -1) + 1 FROM master_photos WHERE master_id = $1))
+		RETURNING id`, masterID, key, p.Width, p.Height).Scan(&p.ID)
+	if err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 func (h *MasterHandler) DeletePhoto(w http.ResponseWriter, r *http.Request) {

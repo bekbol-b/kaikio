@@ -28,12 +28,26 @@ i18n.use(initReactI18next).init({
 
 i18n.on("languageChanged", (lng) => {
   document.documentElement.lang = lng;
+});
+document.documentElement.lang = i18n.language;
+
+/** The language the person picked themselves; it wins over the master's language on a booking page. */
+export function chosenLang(): string | null {
+  try {
+    return localStorage.getItem(LANG_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** Switches the language and remembers it as the person's own choice. */
+export function chooseLang(lng: string) {
+  i18n.changeLanguage(lng);
   try {
     localStorage.setItem(LANG_KEY, lng);
   } catch {
     // ignore
   }
-});
-document.documentElement.lang = i18n.language;
+}
 
 export default i18n;

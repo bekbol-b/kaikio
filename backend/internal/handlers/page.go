@@ -137,8 +137,8 @@ var (
 // tags it drops are added back right before </head>.
 func withPreview(shell string, p pagePreview) string {
 	e := html.EscapeString
-	out := htmlLangRe.ReplaceAllString(shell, `<html lang="`+e(p.Lang)+`"`)
-	out = titleRe.ReplaceAllString(out, "<title>"+e(p.Title)+"</title>")
+	out := htmlLangRe.ReplaceAllLiteralString(shell, `<html lang="`+e(p.Lang)+`"`)
+	out = titleRe.ReplaceAllLiteralString(out, "<title>"+e(p.Title)+"</title>")
 	out = ogTagRe.ReplaceAllString(out, "")
 	tags := fmt.Sprintf(`<meta name="description" content="%s" />
     <meta property="og:title" content="%s" />
@@ -160,37 +160,45 @@ func CachedShell(url string) func(ctx context.Context) (string, error) {
 		etag string
 	)
 	client := &http.Client{Timeout: 3 * time.Second}
-	return func(ctx context.Context) (string, error) {
+	// The lock guards only the copy, not the request: a slow frontend must
+	// not make every page wait in line.
+	cached := func() (string, string) {
 		mu.Lock()
 		defer mu.Unlock()
+		return body, etag
+	}
+	return func(ctx context.Context) (string, error) {
+		last, lastTag := cached()
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 		if err != nil {
 			return "", err
 		}
-		if etag != "" {
-			req.Header.Set("If-None-Match", etag)
+		if lastTag != "" {
+			req.Header.Set("If-None-Match", lastTag)
 		}
 		resp, err := client.Do(req)
 		if err != nil {
-			if body != "" {
-				return body, nil
+			if last != "" {
+				return last, nil
 			}
 			return "", err
 		}
 		defer resp.Body.Close()
 		switch resp.StatusCode {
 		case http.StatusNotModified:
-			return body, nil
+			return last, nil
 		case http.StatusOK:
 			b, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 			if err != nil {
 				return "", err
 			}
+			mu.Lock()
 			body, etag = string(b), resp.Header.Get("ETag")
-			return body, nil
+			mu.Unlock()
+			return string(b), nil
 		default:
-			if body != "" {
-				return body, nil
+			if last != "" {
+				return last, nil
 			}
 			return "", fmt.Errorf("GET %s: %s", url, resp.Status)
 		}

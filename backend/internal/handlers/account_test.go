@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"regexp"
+	"strconv"
 	"testing"
 )
 
@@ -135,6 +136,13 @@ func TestAccountSecurity(t *testing.T) {
 	anon.do("POST", "/api/password/reset", map[string]string{"token": staleToken, "password": "another-pass-2026"}, http.StatusBadRequest, nil)
 	anon.do("POST", "/api/login", map[string]string{"email": "aiza@example.com", "password": "rainy-osh-2026"}, http.StatusOK, nil)
 
+	// A second request makes the first link useless: it may have had a typo.
+	opener.do("POST", "/api/me/email", map[string]string{"email": "aiza.typo@example.com", "password": "rainy-osh-2026"}, http.StatusAccepted, nil)
+	typo := regexp.MustCompile(`token=([a-f0-9]{64})`).FindStringSubmatch(box.next(t).Text)[1]
+	opener.do("POST", "/api/me/email", map[string]string{"email": "aiza.right@example.com", "password": "rainy-osh-2026"}, http.StatusAccepted, nil)
+	box.next(t)
+	opener.do("POST", "/api/email/confirm", map[string]string{"token": typo}, http.StatusBadRequest, nil)
+
 	// A password change cancels an email change still waiting for its link.
 	opener.do("POST", "/api/me/email", map[string]string{"email": "aiza.new@example.com", "password": "rainy-osh-2026"}, http.StatusAccepted, nil)
 	pending := regexp.MustCompile(`token=([a-f0-9]{64})`).FindStringSubmatch(box.next(t).Text)[1]
@@ -161,18 +169,35 @@ func TestLoginRateLimit(t *testing.T) {
 	c := &client{t: t, base: srv.URL}
 	c.do("POST", "/api/register", map[string]string{"email": "aiza@example.com", "password": "nails-in-osh-2026"}, http.StatusCreated, nil)
 
-	wrong := map[string]string{"email": "aiza@example.com", "password": "guess-number-x"}
+	// Each attempt comes from its own address, so only the per-email limit applies.
+	n := 0
+	login := func(password string) *http.Response {
+		n++
+		body, _ := json.Marshal(map[string]string{"email": "aiza@example.com", "password": password})
+		req, _ := http.NewRequest("POST", srv.URL+"/api/login", bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Real-IP", "10.0.0."+strconv.Itoa(n))
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp
+	}
+	// Successful logins don't use up the limit; wrong passwords do.
+	for i := 0; i < 5; i++ {
+		if s := login("nails-in-osh-2026").StatusCode; s != http.StatusOK {
+			t.Fatalf("login %d: %d", i+1, s)
+		}
+	}
 	for i := 0; i < 10; i++ {
-		c.do("POST", "/api/login", wrong, http.StatusUnauthorized, nil)
+		if s := login("guess-number-x").StatusCode; s != http.StatusUnauthorized {
+			t.Fatalf("wrong %d: %d", i+1, s)
+		}
 	}
 	// Even the right password is refused until the window passes.
-	body, _ := json.Marshal(map[string]string{"email": "aiza@example.com", "password": "nails-in-osh-2026"})
-	resp, err := http.Post(srv.URL+"/api/login", "application/json", bytes.NewReader(body))
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
+	resp := login("nails-in-osh-2026")
 	if resp.StatusCode != http.StatusTooManyRequests || resp.Header.Get("Retry-After") == "" {
-		t.Fatalf("11th attempt: status %d, Retry-After %q", resp.StatusCode, resp.Header.Get("Retry-After"))
+		t.Fatalf("after 10 failures: status %d, Retry-After %q", resp.StatusCode, resp.Header.Get("Retry-After"))
 	}
 }
