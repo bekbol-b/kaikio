@@ -28,6 +28,7 @@ export default function ProfilePage() {
   const master = useMaster();
   const schedule = useQuery({ queryKey: ["schedule"], queryFn: api.schedule });
   const me = useQuery({ queryKey: ["me"], queryFn: api.me });
+  const photos = useQuery({ queryKey: ["photos"], queryFn: api.photos });
   const url = publicURL(master.slug);
   const short = t("weekdays_short", { returnObjects: true }) as string[];
 
@@ -42,6 +43,11 @@ export default function ProfilePage() {
           to="/schedule"
           title={t("working_hours")}
           sub={schedule.data ? hoursSummary(schedule.data, short) || t("no_hours") : ""}
+        />
+        <RowLink
+          to="/photos"
+          title={t("photos_title")}
+          sub={photos.data ? t("photos_count", { count: photos.data.length, max: 20 }) : ""}
         />
         <RowLink to="/account" title={t("account_security")} sub={me.data?.email ?? ""} />
         <div className="flex min-h-14 items-center justify-between rounded-[14px] bg-surface px-4">

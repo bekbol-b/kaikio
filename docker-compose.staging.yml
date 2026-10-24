@@ -42,7 +42,10 @@ services:
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       MAIL_FROM: ${MAIL_FROM:-Kaikio <noreply@kaikio.com>}
       MAIL_REPLY_TO: ${MAIL_REPLY_TO:-}
+      PHOTOS_DIR: /data/photos
       PUBLIC_URL: https://staging.kaikio.com
+    volumes:
+      - photos:/data/photos
 
   frontend:
     build: ./frontend
@@ -55,3 +58,4 @@ services:
 
 volumes:
   pgdata:
+  photos:

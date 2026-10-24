@@ -12,6 +12,7 @@ import (
 	"kaikio/internal/handlers"
 	"kaikio/internal/mail"
 	"kaikio/internal/middleware"
+	"kaikio/internal/storage"
 )
 
 func main() {
@@ -39,8 +40,11 @@ func main() {
 	}
 
 	authHandler := handlers.NewAuthHandler(pool, cfg.JWTSecret, sender, cfg.AppURL)
+	photos := storage.Disk{Dir: cfg.PhotosDir}
 	master := handlers.NewMasterHandler(pool)
+	master.Photos = photos
 	public := handlers.NewPublicHandler(pool)
+	public.Photos = photos
 	page := handlers.NewPageHandler(pool, handlers.CachedShell(cfg.WebIndexURL), cfg.PublicURL)
 	requireAuth := middleware.RequireAuth(cfg.JWTSecret, pool)
 	authed := func(h http.HandlerFunc) http.Handler { return requireAuth(h) }
@@ -74,6 +78,10 @@ func main() {
 	mux.Handle("POST /api/master/bookings", authed(master.CreateBooking))
 	mux.Handle("PATCH /api/master/bookings/{id}", authed(master.UpdateBooking))
 	mux.Handle("POST /api/master/bookings/{id}/move", authed(master.MoveBooking))
+	mux.Handle("GET /api/master/photos", authed(master.ListPhotos))
+	mux.Handle("POST /api/master/photos", authed(master.UploadPhoto))
+	mux.Handle("PUT /api/master/photos/order", authed(master.OrderPhotos))
+	mux.Handle("DELETE /api/master/photos/{id}", authed(master.DeletePhoto))
 	mux.Handle("GET /api/master/clients", authed(master.ListClients))
 	mux.Handle("GET /api/master/clients/{phone}", authed(master.GetClient))
 	mux.Handle("PUT /api/master/clients/{phone}/note", authed(master.PutClientNote))
@@ -87,6 +95,7 @@ func main() {
 	mux.HandleFunc("POST /api/public/bookings/{token}/cancel", public.CancelBooking)
 	mux.HandleFunc("POST /api/public/bookings/{token}/accept", public.AcceptBooking)
 	mux.HandleFunc("POST /api/public/bookings/{token}/reschedule", public.RescheduleBooking)
+	mux.HandleFunc("GET /api/public/photos/{key...}", public.ServePhoto)
 
 	addr := ":" + cfg.AppPort
 	log.Printf("listening on %s", addr)

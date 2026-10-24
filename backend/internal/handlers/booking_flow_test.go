@@ -16,6 +16,7 @@ import (
 	"kaikio/internal/db"
 	"kaikio/internal/mail"
 	"kaikio/internal/middleware"
+	"kaikio/internal/storage"
 )
 
 // Integration test of the main booking flow against a real Postgres.
@@ -71,8 +72,11 @@ func testServerWithMail(t *testing.T) (*httptest.Server, mailbox) {
 	const secret = "test-secret"
 	box := make(mailbox, 10)
 	authH := NewAuthHandler(pool, secret, box, "https://app.example.com")
+	photos := storage.Disk{Dir: t.TempDir()}
 	master := NewMasterHandler(pool)
+	master.Photos = photos
 	public := NewPublicHandler(pool)
+	public.Photos = photos
 	shell := appShell(t)
 	page := NewPageHandler(pool, func(context.Context) (string, error) { return shell, nil }, "https://kaikio.com")
 	authed := func(h http.HandlerFunc) http.Handler { return middleware.RequireAuth(secret, pool)(h) }
@@ -89,6 +93,12 @@ func testServerWithMail(t *testing.T) (*httptest.Server, mailbox) {
 	mux.Handle("PUT /api/master", authed(master.PutProfile))
 	mux.Handle("POST /api/master/services", authed(master.CreateService))
 	mux.Handle("GET /api/master/schedule", authed(master.GetSchedule))
+	mux.Handle("GET /api/master/photos", authed(master.ListPhotos))
+	mux.Handle("POST /api/master/photos", authed(master.UploadPhoto))
+	mux.Handle("PUT /api/master/photos/order", authed(master.OrderPhotos))
+	mux.Handle("DELETE /api/master/photos/{id}", authed(master.DeletePhoto))
+	mux.HandleFunc("GET /api/public/masters/{slug}", public.GetMaster)
+	mux.HandleFunc("GET /api/public/photos/{key...}", public.ServePhoto)
 	mux.Handle("PUT /api/master/schedule/hours", authed(master.PutWorkingHours))
 	mux.Handle("GET /api/master/bookings", authed(master.ListBookings))
 	mux.Handle("POST /api/master/bookings", authed(master.CreateBooking))
