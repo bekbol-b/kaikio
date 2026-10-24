@@ -1,0 +1,213 @@
+// Package i18n holds API messages in Kyrgyz, Russian and English and picks
+// the request's language.
+package i18n
+
+import (
+	"net/http"
+	"strings"
+)
+
+const Default = "ru"
+
+var Supported = []string{"ky", "ru", "en"}
+
+func IsSupported(lang string) bool {
+	for _, l := range Supported {
+		if l == lang {
+			return true
+		}
+	}
+	return false
+}
+
+// FromRequest reads the language from ?lang=, the X-Lang header, then
+// Accept-Language, falling back to Russian.
+func FromRequest(r *http.Request) string {
+	if l := normalize(r.URL.Query().Get("lang")); l != "" {
+		return l
+	}
+	if l := normalize(r.Header.Get("X-Lang")); l != "" {
+		return l
+	}
+	for _, part := range strings.Split(r.Header.Get("Accept-Language"), ",") {
+		tag := strings.TrimSpace(strings.SplitN(part, ";", 2)[0])
+		if l := normalize(tag); l != "" {
+			return l
+		}
+	}
+	return Default
+}
+
+func normalize(tag string) string {
+	tag = strings.ToLower(strings.TrimSpace(tag))
+	if i := strings.IndexAny(tag, "-_"); i >= 0 {
+		tag = tag[:i]
+	}
+	if tag == "kg" || tag == "kir" {
+		tag = "ky"
+	}
+	if IsSupported(tag) {
+		return tag
+	}
+	return ""
+}
+
+// T returns the message for key in lang, or the key itself if unknown.
+func T(lang, key string) string {
+	m, ok := messages[key]
+	if !ok {
+		return key
+	}
+	if s, ok := m[lang]; ok {
+		return s
+	}
+	return m[Default]
+}
+
+var messages = map[string]map[string]string{
+	"invalid_body": {
+		"ky": "Сурам туура эмес",
+		"ru": "Некорректный запрос",
+		"en": "Invalid request",
+	},
+	"email_invalid": {
+		"ky": "Туура email дарегин жазыңыз",
+		"ru": "Введите корректный email",
+		"en": "Enter a valid email",
+	},
+	"password_short": {
+		"ky": "Сырсөз кеминде 8 белгиден турушу керек",
+		"ru": "Пароль должен быть не короче 8 символов",
+		"en": "Password must be at least 8 characters",
+	},
+	"email_taken": {
+		"ky": "Бул email мурунтан катталган",
+		"ru": "Этот email уже зарегистрирован",
+		"en": "This email is already registered",
+	},
+	"invalid_credentials": {
+		"ky": "Email же сырсөз туура эмес",
+		"ru": "Неверный email или пароль",
+		"en": "Invalid email or password",
+	},
+	"unauthorized": {
+		"ky": "Кирүү талап кылынат",
+		"ru": "Нужно войти в аккаунт",
+		"en": "Please sign in",
+	},
+	"token_invalid": {
+		"ky": "Сессия бүттү, кайра кириңиз",
+		"ru": "Сессия истекла, войдите снова",
+		"en": "Session expired, please sign in again",
+	},
+	"internal": {
+		"ky": "Сервер катасы, бир аздан кийин кайра аракет кылыңыз",
+		"ru": "Ошибка сервера, попробуйте позже",
+		"en": "Server error, please try again later",
+	},
+	"not_found": {
+		"ky": "Табылган жок",
+		"ru": "Не найдено",
+		"en": "Not found",
+	},
+	"master_not_found": {
+		"ky": "Чебер табылган жок",
+		"ru": "Мастер не найден",
+		"en": "Master not found",
+	},
+	"profile_required": {
+		"ky": "Адегенде профилиңизди толтуруңуз",
+		"ru": "Сначала заполните профиль",
+		"en": "Fill in your profile first",
+	},
+	"slug_invalid": {
+		"ky": "Шилтеме 3–40 белгиден турушу керек: кичине латын тамгалары, сандар жана дефис",
+		"ru": "Ссылка: 3–40 символов, строчные латинские буквы, цифры и дефис",
+		"en": "Link must be 3–40 characters: lowercase latin letters, digits and hyphens",
+	},
+	"slug_taken": {
+		"ky": "Бул шилтеме бош эмес",
+		"ru": "Эта ссылка уже занята",
+		"en": "This link is already taken",
+	},
+	"slug_reserved": {
+		"ky": "Бул шилтемени колдонууга болбойт",
+		"ru": "Эту ссылку нельзя использовать",
+		"en": "This link can't be used",
+	},
+	"name_required": {
+		"ky": "Атын жазыңыз",
+		"ru": "Укажите название",
+		"en": "Name is required",
+	},
+	"locale_invalid": {
+		"ky": "Тил туура эмес",
+		"ru": "Неподдерживаемый язык",
+		"en": "Unsupported language",
+	},
+	"slot_step_invalid": {
+		"ky": "Убакыт кадамы туура эмес",
+		"ru": "Некорректный шаг записи",
+		"en": "Invalid booking step",
+	},
+	"service_not_found": {
+		"ky": "Кызмат табылган жок",
+		"ru": "Услуга не найдена",
+		"en": "Service not found",
+	},
+	"price_invalid": {
+		"ky": "Баасы туура эмес",
+		"ru": "Некорректная цена",
+		"en": "Invalid price",
+	},
+	"duration_invalid": {
+		"ky": "Узактыгы 5 мүнөттөн 12 саатка чейин болушу керек",
+		"ru": "Длительность должна быть от 5 минут до 12 часов",
+		"en": "Duration must be between 5 minutes and 12 hours",
+	},
+	"hours_invalid": {
+		"ky": "Иш убактысы туура эмес же аралыктар кайчылашат",
+		"ru": "Некорректные часы работы или интервалы пересекаются",
+		"en": "Invalid working hours or overlapping intervals",
+	},
+	"time_off_invalid": {
+		"ky": "Дем алыш мезгили туура эмес",
+		"ru": "Некорректный период отдыха",
+		"en": "Invalid time off period",
+	},
+	"date_invalid": {
+		"ky": "Күнү туура эмес",
+		"ru": "Некорректная дата",
+		"en": "Invalid date",
+	},
+	"slot_unavailable": {
+		"ky": "Бул убакыт бош эмес, башкасын тандаңыз",
+		"ru": "Это время уже занято, выберите другое",
+		"en": "This time is no longer available, pick another",
+	},
+	"client_name_required": {
+		"ky": "Атыңызды жазыңыз",
+		"ru": "Укажите имя",
+		"en": "Enter your name",
+	},
+	"phone_invalid": {
+		"ky": "Телефон номерин туура жазыңыз",
+		"ru": "Введите корректный номер телефона",
+		"en": "Enter a valid phone number",
+	},
+	"booking_not_found": {
+		"ky": "Жазылуу табылган жок",
+		"ru": "Запись не найдена",
+		"en": "Booking not found",
+	},
+	"status_invalid": {
+		"ky": "Статус туура эмес",
+		"ru": "Некорректный статус",
+		"en": "Invalid status",
+	},
+	"booking_not_cancellable": {
+		"ky": "Бул жазылууну жокко чыгарууга болбойт",
+		"ru": "Эту запись уже нельзя отменить",
+		"en": "This booking can't be cancelled",
+	},
+}

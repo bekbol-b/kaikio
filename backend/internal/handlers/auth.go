@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -10,6 +9,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"kaikio/internal/auth"
+	"kaikio/internal/httpx"
+	"kaikio/internal/i18n"
 	"kaikio/internal/middleware"
 	"kaikio/internal/models"
 )
@@ -26,6 +27,7 @@ func NewAuthHandler(db *pgxpool.Pool, jwtSecret string) *AuthHandler {
 type registerRequest struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
+	Locale   string `json:"locale"`
 }
 
 type authResponse struct {
@@ -33,62 +35,56 @@ type authResponse struct {
 	User  models.User `json:"user"`
 }
 
-func writeJSON(w http.ResponseWriter, status int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(v)
-}
-
-func writeError(w http.ResponseWriter, status int, msg string) {
-	writeJSON(w, status, map[string]string{"error": msg})
-}
-
 func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	var req registerRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if err := httpx.Decode(r, &req); err != nil {
+		httpx.Error(w, r, http.StatusBadRequest, "invalid_body")
 		return
 	}
 
 	req.Email = strings.TrimSpace(strings.ToLower(req.Email))
 	if req.Email == "" || !strings.Contains(req.Email, "@") {
-		writeError(w, http.StatusBadRequest, "valid email is required")
+		httpx.Error(w, r, http.StatusBadRequest, "email_invalid")
 		return
 	}
 	if len(req.Password) < 8 {
-		writeError(w, http.StatusBadRequest, "password must be at least 8 characters")
+		httpx.Error(w, r, http.StatusBadRequest, "password_short")
 		return
+	}
+
+	if !i18n.IsSupported(req.Locale) {
+		req.Locale = i18n.FromRequest(r)
 	}
 
 	hash, err := auth.HashPassword(req.Password)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not process password")
+		httpx.Error(w, r, http.StatusInternalServerError, "internal")
 		return
 	}
 
 	var user models.User
 	err = h.DB.QueryRow(r.Context(),
-		`INSERT INTO users (email, password_hash) VALUES ($1, $2)
-		 RETURNING id, email, created_at`,
-		req.Email, hash,
-	).Scan(&user.ID, &user.Email, &user.CreatedAt)
+		`INSERT INTO users (email, password_hash, locale) VALUES ($1, $2, $3)
+		 RETURNING id, email, locale, created_at`,
+		req.Email, hash, req.Locale,
+	).Scan(&user.ID, &user.Email, &user.Locale, &user.CreatedAt)
 
 	if err != nil {
 		if strings.Contains(err.Error(), "duplicate key") {
-			writeError(w, http.StatusConflict, "email already registered")
+			httpx.Error(w, r, http.StatusConflict, "email_taken")
 			return
 		}
-		writeError(w, http.StatusInternalServerError, "could not create user")
+		httpx.Error(w, r, http.StatusInternalServerError, "internal")
 		return
 	}
 
 	token, err := auth.GenerateToken(h.JWTSecret, user.ID, user.Email)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not generate token")
+		httpx.Error(w, r, http.StatusInternalServerError, "internal")
 		return
 	}
 
-	writeJSON(w, http.StatusCreated, authResponse{Token: token, User: user})
+	httpx.JSON(w, http.StatusCreated, authResponse{Token: token, User: user})
 }
 
 type loginRequest struct {
@@ -98,8 +94,8 @@ type loginRequest struct {
 
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	var req loginRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if err := httpx.Decode(r, &req); err != nil {
+		httpx.Error(w, r, http.StatusBadRequest, "invalid_body")
 		return
 	}
 
@@ -107,46 +103,46 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 
 	var user models.User
 	err := h.DB.QueryRow(r.Context(),
-		`SELECT id, email, password_hash, created_at FROM users WHERE email = $1`,
+		`SELECT id, email, password_hash, locale, created_at FROM users WHERE email = $1`,
 		req.Email,
-	).Scan(&user.ID, &user.Email, &user.PasswordHash, &user.CreatedAt)
+	).Scan(&user.ID, &user.Email, &user.PasswordHash, &user.Locale, &user.CreatedAt)
 
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			writeError(w, http.StatusUnauthorized, "invalid email or password")
+			httpx.Error(w, r, http.StatusUnauthorized, "invalid_credentials")
 			return
 		}
-		writeError(w, http.StatusInternalServerError, "could not look up user")
+		httpx.Error(w, r, http.StatusInternalServerError, "internal")
 		return
 	}
 
 	if !auth.CheckPassword(user.PasswordHash, req.Password) {
-		writeError(w, http.StatusUnauthorized, "invalid email or password")
+		httpx.Error(w, r, http.StatusUnauthorized, "invalid_credentials")
 		return
 	}
 
 	token, err := auth.GenerateToken(h.JWTSecret, user.ID, user.Email)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not generate token")
+		httpx.Error(w, r, http.StatusInternalServerError, "internal")
 		return
 	}
 
-	writeJSON(w, http.StatusOK, authResponse{Token: token, User: user})
+	httpx.JSON(w, http.StatusOK, authResponse{Token: token, User: user})
 }
 
 func (h *AuthHandler) Me(w http.ResponseWriter, r *http.Request) {
-	userID, _ := r.Context().Value(middleware.UserIDKey).(int64)
+	userID := middleware.UserID(r)
 
 	var user models.User
 	err := h.DB.QueryRow(r.Context(),
-		`SELECT id, email, created_at FROM users WHERE id = $1`,
+		`SELECT id, email, locale, created_at FROM users WHERE id = $1`,
 		userID,
-	).Scan(&user.ID, &user.Email, &user.CreatedAt)
+	).Scan(&user.ID, &user.Email, &user.Locale, &user.CreatedAt)
 
 	if err != nil {
-		writeError(w, http.StatusNotFound, "user not found")
+		httpx.Error(w, r, http.StatusNotFound, "not_found")
 		return
 	}
 
-	writeJSON(w, http.StatusOK, user)
+	httpx.JSON(w, http.StatusOK, user)
 }

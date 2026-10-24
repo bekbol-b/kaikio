@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"time"
+	_ "time/tzdata" // the alpine image has no zoneinfo
 
 	"kaikio/internal/config"
 	"kaikio/internal/db"
@@ -30,6 +31,10 @@ func main() {
 	log.Println("migrations applied")
 
 	authHandler := handlers.NewAuthHandler(pool, cfg.JWTSecret)
+	master := handlers.NewMasterHandler(pool)
+	public := handlers.NewPublicHandler(pool)
+	requireAuth := middleware.RequireAuth(cfg.JWTSecret)
+	authed := func(h http.HandlerFunc) http.Handler { return requireAuth(h) }
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
@@ -38,7 +43,28 @@ func main() {
 	})
 	mux.HandleFunc("POST /api/register", authHandler.Register)
 	mux.HandleFunc("POST /api/login", authHandler.Login)
-	mux.Handle("GET /api/me", middleware.RequireAuth(cfg.JWTSecret)(http.HandlerFunc(authHandler.Me)))
+	mux.Handle("GET /api/me", authed(authHandler.Me))
+
+	// Master cabinet
+	mux.Handle("GET /api/master", authed(master.GetProfile))
+	mux.Handle("PUT /api/master", authed(master.PutProfile))
+	mux.Handle("GET /api/master/services", authed(master.ListServices))
+	mux.Handle("POST /api/master/services", authed(master.CreateService))
+	mux.Handle("PUT /api/master/services/{id}", authed(master.UpdateService))
+	mux.Handle("DELETE /api/master/services/{id}", authed(master.DeleteService))
+	mux.Handle("GET /api/master/schedule", authed(master.GetSchedule))
+	mux.Handle("PUT /api/master/schedule/hours", authed(master.PutWorkingHours))
+	mux.Handle("POST /api/master/time-off", authed(master.CreateTimeOff))
+	mux.Handle("DELETE /api/master/time-off/{id}", authed(master.DeleteTimeOff))
+	mux.Handle("GET /api/master/bookings", authed(master.ListBookings))
+	mux.Handle("PATCH /api/master/bookings/{id}", authed(master.UpdateBooking))
+
+	// Public booking page
+	mux.HandleFunc("GET /api/public/masters/{slug}", public.GetMaster)
+	mux.HandleFunc("GET /api/public/masters/{slug}/slots", public.GetSlots)
+	mux.HandleFunc("POST /api/public/masters/{slug}/bookings", public.CreateBooking)
+	mux.HandleFunc("GET /api/public/bookings/{token}", public.GetBooking)
+	mux.HandleFunc("POST /api/public/bookings/{token}/cancel", public.CancelBooking)
 
 	addr := ":" + cfg.AppPort
 	log.Printf("listening on %s", addr)

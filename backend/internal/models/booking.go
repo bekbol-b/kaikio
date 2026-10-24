@@ -1,0 +1,70 @@
+package models
+
+import "time"
+
+type Master struct {
+	ID                 int64     `json:"id"`
+	UserID             int64     `json:"-"`
+	Slug               string    `json:"slug"`
+	DisplayName        string    `json:"display_name"`
+	Bio                string    `json:"bio"`
+	Phone              string    `json:"phone"`
+	Address            string    `json:"address"`
+	Timezone           string    `json:"timezone"`
+	Locale             string    `json:"locale"`
+	SlotStepMin        int       `json:"slot_step_min"`
+	BookingHorizonDays int       `json:"booking_horizon_days"`
+	MinNoticeMin       int       `json:"min_notice_min"`
+	IsPublished        bool      `json:"is_published"`
+	CreatedAt          time.Time `json:"created_at"`
+	UpdatedAt          time.Time `json:"updated_at"`
+}
+
+type Service struct {
+	ID          int64  `json:"id"`
+	MasterID    int64  `json:"-"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Price       int    `json:"price"`
+	DurationMin int    `json:"duration_min"`
+	IsActive    bool   `json:"is_active"`
+	SortOrder   int    `json:"sort_order"`
+}
+
+// WorkingHours is one weekly interval; times are "HH:MM" in the master's timezone.
+type WorkingHours struct {
+	Weekday int    `json:"weekday"`
+	Start   string `json:"start"`
+	End     string `json:"end"`
+}
+
+type TimeOff struct {
+	ID       int64     `json:"id"`
+	StartsAt time.Time `json:"starts_at"`
+	EndsAt   time.Time `json:"ends_at"`
+	Reason   string    `json:"reason"`
+}
+
+type Booking struct {
+	ID           int64     `json:"id"`
+	ServiceID    *int64    `json:"service_id"`
+	ServiceName  string    `json:"service_name"`
+	Price        int       `json:"price"`
+	DurationMin  int       `json:"duration_min"`
+	ClientName   string    `json:"client_name"`
+	ClientPhone  string    `json:"client_phone"`
+	ClientNote   string    `json:"client_note"`
+	ClientLocale string    `json:"client_locale"`
+	StartsAt     time.Time `json:"starts_at"`
+	EndsAt       time.Time `json:"ends_at"`
+	Status       string    `json:"status"`
+	CreatedAt    time.Time `json:"created_at"`
+}
+
+const (
+	StatusConfirmed       = "confirmed"
+	StatusCancelledClient = "cancelled_client"
+	StatusCancelledMaster = "cancelled_master"
+	StatusCompleted       = "completed"
+	StatusNoShow          = "no_show"
+)
