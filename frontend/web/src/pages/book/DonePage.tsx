@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, ApiError, type ClientBooking } from "../../api";
 import { Button, ErrorText, Icon, LangSwitch, Spinner, buttonCls } from "../../components/ui";
+import { Bird, Logo } from "../../components/Logo";
 import { publicOrigin } from "../../hosts";
 import { fmtMoney, fmtRelativeDay, fmtTime, fmtWeekdayDate, waNumber, ymd } from "../../time";
 
@@ -22,9 +23,7 @@ export default function DonePage() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col pb-10">
       <header className="flex items-center justify-between px-5 py-4">
-        <a href={publicOrigin()} className="text-[15px] font-medium">
-          kaikio
-        </a>
+        <Logo href={publicOrigin()} />
         <LangSwitch />
       </header>
       {booking.isPending && <Spinner />}
@@ -57,12 +56,13 @@ function Booking({ b, onCancel, cancelling }: { b: ClientBooking; onCancel: () =
   return (
     <>
       <section className="flex flex-col gap-3 px-5 pt-6">
-        <span
-          aria-hidden="true"
-          className={`flex h-14 w-14 items-center justify-center rounded-full ${cancelled ? "bg-chip text-muted" : "bg-accent"}`}
-        >
-          <Icon name={cancelled ? "close" : "check"} size={26} strokeWidth={2} />
-        </span>
+        {cancelled ? (
+          <span aria-hidden="true" className="flex h-14 w-14 items-center justify-center rounded-full bg-chip text-muted">
+            <Icon name="close" size={26} strokeWidth={2} />
+          </span>
+        ) : (
+          <Bird size={72} mood="call" />
+        )}
         <h1 className="display pt-2 text-[38px]">{title}</h1>
         {upcoming && (
           <p className="text-base text-body">{t("master_waits", { name: b.master_name, day, time: fmtTime(b.starts_at, tz) })}</p>

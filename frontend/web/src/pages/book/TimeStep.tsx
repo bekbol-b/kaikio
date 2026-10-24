@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, type DaySlots, type PublicMaster, type Service, type Span } from "../../api";
 import { BottomBar, Button, ErrorText, IconButton, Spinner, cx } from "../../components/ui";
+import { Bird } from "../../components/Logo";
 import { dayOfMonth, fmtDuration, fmtMoney, fmtTime, fmtWeekdayDate, fmtWeekdayShort, hhmm, minuteOfDay, ymd } from "../../time";
 
 const DAYS = 14;
@@ -86,7 +87,12 @@ export default function TimeStep({
       <div className="px-5">
         <ErrorText error={slots.error} />
       </div>
-      {slots.isSuccess && !firstFree && <p className="px-5 pt-8 text-[15px] text-muted">{t("no_slots")}</p>}
+      {slots.isSuccess && !firstFree && (
+        <div className="flex items-center gap-4 px-5 pt-8">
+          <Bird size={56} mood="sleep" />
+          <p className="text-[15px] text-muted">{t("no_slots")}</p>
+        </div>
+      )}
 
       {firstFree && current && (
         <>
@@ -135,7 +141,12 @@ export default function TimeStep({
                 </div>
               );
             })}
-            {current.slots.length === 0 && <p className="text-[15px] text-muted">{t("day_full")}</p>}
+            {current.slots.length === 0 && (
+              <div className="flex items-center gap-3">
+                <Bird size={40} mood="sleep" />
+                <p className="text-[15px] text-muted">{t("day_full")}</p>
+              </div>
+            )}
           </div>
         </>
       )}

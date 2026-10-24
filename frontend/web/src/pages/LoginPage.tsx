@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, setToken } from "../api";
 import { Button, ErrorText, Field, Input, LangSwitch, cx } from "../components/ui";
+import { Logo } from "../components/Logo";
 import { publicOrigin } from "../hosts";
 
 export default function LoginPage() {
@@ -32,9 +33,7 @@ export default function LoginPage() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pb-10">
       <header className="flex items-center justify-between py-4">
-        <a href={`${publicOrigin()}/pro`} className="flex items-center gap-1.5 text-base font-medium">
-          kaikio <span className="rounded-md bg-ink px-1.5 py-0.5 text-[13px] font-normal text-accent">pro</span>
-        </a>
+        <Logo href={`${publicOrigin()}/pro`} pro />
         <LangSwitch />
       </header>
 

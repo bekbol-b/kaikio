@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, ApiError } from "../../api";
 import { LangSwitch, Spinner } from "../../components/ui";
+import { Logo } from "../../components/Logo";
 import MasterHome from "./MasterHome";
 import ServiceView from "./ServiceView";
 import TimeStep from "./TimeStep";
@@ -42,9 +43,7 @@ export default function BookPage() {
     return (
       <div className="mx-auto flex min-h-dvh max-w-md flex-col px-5">
         <header className="flex items-center justify-between py-4">
-          <a href="/" className="text-[15px] font-medium">
-            kaikio
-          </a>
+          <Logo href="/" />
           <LangSwitch />
         </header>
         <p className="display mt-16 text-[32px]">

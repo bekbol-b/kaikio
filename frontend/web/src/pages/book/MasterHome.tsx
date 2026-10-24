@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, type PublicMaster, type Service } from "../../api";
 import { BottomBar, Button, Icon, Initial, LangSwitch } from "../../components/ui";
+import { Logo } from "../../components/Logo";
 import { publicOrigin } from "../../hosts";
 import { fmtDuration, fmtMoney, fmtRelativeDay, ymd } from "../../time";
 
@@ -25,9 +26,7 @@ export default function MasterHome({
   return (
     <div className="mx-auto min-h-dvh max-w-md pb-32">
       <header className="flex items-center justify-between px-5 py-4">
-        <a href={publicOrigin()} className="text-[15px] font-medium">
-          kaikio
-        </a>
+        <Logo href={publicOrigin()} />
         <LangSwitch />
       </header>
 
