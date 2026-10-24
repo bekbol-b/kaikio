@@ -81,8 +81,10 @@ func (h *PublicHandler) GetMaster(w http.ResponseWriter, r *http.Request) {
 }
 
 type daySlots struct {
-	Date  string `json:"date"`
-	Slots []slot `json:"slots"`
+	Date  string          `json:"date"`
+	Slots []slot          `json:"slots"`
+	Open  []schedule.Span `json:"open"` // working hours, minutes from midnight
+	Busy  []schedule.Span `json:"busy"` // taken parts of them, without any details
 }
 
 type slot struct {
@@ -143,6 +145,7 @@ func (h *PublicHandler) GetSlots(w http.ResponseWriter, r *http.Request) {
 	for d := start; d.Before(end); d = d.AddDate(0, 0, 1) {
 		in.Date = d
 		ds := daySlots{Date: d.Format("2006-01-02"), Slots: []slot{}}
+		ds.Open, ds.Busy = schedule.DayLoad(in)
 		for _, t := range schedule.Slots(in) {
 			ds.Slots = append(ds.Slots, slot{Time: t.In(loc).Format("15:04"), StartsAt: t})
 		}

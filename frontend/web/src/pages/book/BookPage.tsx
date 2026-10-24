@@ -17,6 +17,8 @@ export default function BookPage() {
   const [params, setParams] = useSearchParams();
   const master = useQuery({ queryKey: ["public-master", slug], queryFn: () => api.publicMaster(slug) });
   const [slot, setSlot] = useState<string | null>(null);
+  // Shown on the time step when the chosen time was taken by someone else meanwhile.
+  const [notice, setNotice] = useState<string | null>(null);
 
   // First visit: show the page in the master's language unless the client picked one.
   useEffect(() => {
@@ -64,7 +66,11 @@ export default function BookPage() {
         service={service}
         slot={slot}
         onBack={back}
-        onTaken={() => (setSlot(null), go({ service: String(service.id), step: "time" }))}
+        onTaken={(msg) => {
+          setSlot(null);
+          setNotice(msg);
+          history.back();
+        }}
       />
     );
   }
@@ -74,7 +80,11 @@ export default function BookPage() {
         master={m}
         service={service}
         selected={slot}
-        onSelect={setSlot}
+        notice={notice}
+        onSelect={(iso) => {
+          setSlot(iso);
+          setNotice(null);
+        }}
         onBack={back}
         onNext={() => go({ service: String(service.id), step: "confirm" })}
       />

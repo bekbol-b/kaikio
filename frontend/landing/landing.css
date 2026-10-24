@@ -96,6 +96,12 @@ a.dark:hover { background: #000; }
 
 footer { margin-top: 56px; padding: 20px 0 32px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--muted); }
 .langs { display: flex; gap: 6px; }
+/* Language switch in the header: visible right away, so a visitor who
+   doesn't read Russian finds Kyrgyz or English before leaving. */
+.top-right { display: flex; align-items: center; gap: 8px; }
+.top-langs { gap: 2px; padding: 3px; border-radius: 19px; background: var(--chip); }
+.top-langs button { height: 32px; min-width: 36px; padding: 0 8px; border-radius: 16px; font-size: 13px; }
+.top-langs button.on { background: #fff; color: var(--ink); }
 .langs button { border: 0; background: none; padding: 0; font: inherit; color: var(--muted); cursor: pointer; text-transform: uppercase; }
 .langs button.on { color: var(--ink); }
 

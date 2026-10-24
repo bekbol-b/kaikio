@@ -186,22 +186,24 @@ export function Badge({ children, tone = "plain" }: { children: ReactNode; tone?
   );
 }
 
+/** KY / RU / EN as a small segmented control, always visible so a visitor finds their language. */
 export function LangSwitch({ className }: { className?: string }) {
   const { i18n } = useTranslation();
   return (
-    <span className={cx("flex items-center gap-1.5 text-[13px] text-muted", className)}>
-      {LANGS.map((l, i) => (
-        <span key={l} className="flex items-center gap-1.5">
-          {i > 0 && <span aria-hidden="true">·</span>}
-          <button
-            type="button"
-            onClick={() => i18n.changeLanguage(l)}
-            aria-pressed={i18n.language === l}
-            className={cx("cursor-pointer uppercase", i18n.language === l ? "text-ink" : "hover:text-ink")}
-          >
-            {l}
-          </button>
-        </span>
+    <span role="group" aria-label="Язык / Тил / Language" className={cx("flex gap-0.5 rounded-full bg-chip p-[3px]", className)}>
+      {LANGS.map((l) => (
+        <button
+          key={l}
+          type="button"
+          onClick={() => i18n.changeLanguage(l)}
+          aria-pressed={i18n.language === l}
+          className={cx(
+            "h-8 min-w-9 cursor-pointer rounded-full px-2 text-[13px] uppercase transition",
+            i18n.language === l ? "bg-white text-ink" : "text-muted hover:text-ink",
+          )}
+        >
+          {l}
+        </button>
       ))}
     </span>
   );

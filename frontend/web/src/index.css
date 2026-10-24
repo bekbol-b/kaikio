@@ -20,6 +20,8 @@
 }
 
 html {
+  /* The design is light only; keeps native date and time pickers light too. */
+  color-scheme: light;
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
 }

@@ -48,7 +48,7 @@ export default function CabinetLayout() {
   }
 
   return (
-    <div className="mx-auto min-h-dvh max-w-md pb-28">
+    <div className="mx-auto min-h-dvh max-w-md pb-40">
       <Outlet context={{ master: master.data, newBooking } satisfies CabinetContext} />
       <BottomNav />
       {prefill && <NewBookingSheet master={master.data} prefill={prefill} onClose={close} />}

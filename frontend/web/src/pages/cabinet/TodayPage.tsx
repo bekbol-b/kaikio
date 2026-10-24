@@ -64,7 +64,11 @@ export default function TodayPage() {
     ...gaps.map((g) => ({ kind: "free" as const, ...g })),
   ].sort((a, b) => a.start - b.start);
 
-  const earned = active.filter((b) => b.status !== "no_show").reduce((sum, b) => sum + b.price, 0);
+  // Money already made (the client came, or the time has passed unmarked) and
+  // money still ahead today, kept apart so the plan doesn't look like income.
+  const done = (b: Booking) => b.status === "completed" || (b.status === "confirmed" && new Date(b.ends_at) <= now);
+  const earned = active.filter(done).reduce((sum, b) => sum + b.price, 0);
+  const ahead = active.filter((b) => b.status === "confirmed" && new Date(b.ends_at) > now).reduce((sum, b) => sum + b.price, 0);
   const freeMin = gaps.reduce((sum, g) => sum + g.end - g.start, 0);
   const next = active.find((b) => b.status === "confirmed" && new Date(b.ends_at) > now);
 
@@ -89,14 +93,15 @@ export default function TodayPage() {
         <>
           <div className="flex gap-6 px-5 pt-4">
             <Stat value={String(active.length)} label={t("stat_bookings", { count: active.length })} />
-            <Stat value={fmtMoney(earned)} label={t("stat_day_total")} />
-            <Stat value={freeMin ? fmtDuration(freeMin) : "—"} label={t("stat_free")} />
+            <Stat value={fmtMoney(earned)} label={t("stat_earned")} />
+            <Stat value={fmtMoney(ahead)} label={t("stat_ahead")} muted />
           </div>
 
           {next && <NextCard booking={next} tz={tz} now={now} onOpen={() => setOpen(next)} />}
 
           <div className="flex flex-col px-5 pt-4">
             <ErrorText error={bookings.error} />
+            {freeMin > 0 && <p className="pb-1 text-[13px] text-muted">{t("free_left", { time: fmtDuration(freeMin) })}</p>}
             {rows.length === 0 && <p className="py-10 text-center text-[15px] text-muted">{t("today_empty")}</p>}
             {rows.map((r) =>
               r.kind === "free" ? (
@@ -125,10 +130,10 @@ export default function TodayPage() {
   );
 }
 
-function Stat({ value, label }: { value: string; label: string }) {
+function Stat({ value, label, muted }: { value: string; label: string; muted?: boolean }) {
   return (
     <div className="flex flex-col">
-      <span className="text-[22px] font-light whitespace-nowrap">{value}</span>
+      <span className={cx("text-[22px] font-light whitespace-nowrap", muted && "text-muted")}>{value}</span>
       <span className="text-xs text-muted">{label}</span>
     </div>
   );

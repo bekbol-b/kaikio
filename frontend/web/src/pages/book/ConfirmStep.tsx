@@ -30,7 +30,7 @@ export default function ConfirmStep({
   service: Service;
   slot: string;
   onBack: () => void;
-  onTaken: () => void;
+  onTaken: (message: string) => void;
 }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
@@ -65,8 +65,7 @@ export default function ConfirmStep({
     onError: (err) => {
       if (err instanceof ApiError && err.code === "slot_unavailable") {
         qc.invalidateQueries({ queryKey: ["slots", m.slug] });
-        alert(err.message);
-        onTaken();
+        onTaken(err.message);
       }
     },
   });

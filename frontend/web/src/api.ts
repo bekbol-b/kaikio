@@ -116,9 +116,17 @@ export interface PublicMaster {
   services: Service[];
 }
 
+/** A stretch of a day in minutes from midnight, [start, end). */
+export interface Span {
+  start: number;
+  end: number;
+}
+
 export interface DaySlots {
   date: string;
   slots: { time: string; starts_at: string }[];
+  open: Span[]; // working hours
+  busy: Span[]; // taken parts of them
 }
 
 export interface ClientBooking extends Booking {

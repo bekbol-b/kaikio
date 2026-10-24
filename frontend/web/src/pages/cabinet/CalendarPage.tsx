@@ -73,7 +73,9 @@ export default function CalendarPage() {
         <span className="text-[13px] text-muted">{t("stat_bookings_n", { count: active.length })}</span>
         {active.length > 0 && (
           <span className="text-[13px] text-muted">
-            {fmtMoney(active.filter((b) => b.status !== "no_show").reduce((s, b) => s + b.price, 0))}
+            {t(day < today ? "day_sum_past" : "day_sum", {
+              sum: fmtMoney(active.filter((b) => b.status !== "no_show").reduce((s, b) => s + b.price, 0)),
+            })}
           </span>
         )}
       </div>

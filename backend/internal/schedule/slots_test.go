@@ -1,6 +1,7 @@
 package schedule
 
 import (
+	"fmt"
 	"testing"
 	"time"
 )
@@ -124,5 +125,41 @@ func TestParseHHMM(t *testing.T) {
 		if _, err := ParseHHMM(s); err == nil {
 			t.Fatalf("%q should fail", s)
 		}
+	}
+}
+
+func TestDayLoad(t *testing.T) {
+	loc := bishkek
+	at := func(h, m int) time.Time { return time.Date(2026, 10, 26, h, m, 0, 0, loc) } // Monday
+	in := SlotsInput{
+		Date: at(12, 0),
+		Loc:  loc,
+		Hours: []Interval{
+			{Weekday: 1, StartMin: 14 * 60, EndMin: 19 * 60},
+			{Weekday: 1, StartMin: 10 * 60, EndMin: 13 * 60},
+			{Weekday: 2, StartMin: 10 * 60, EndMin: 19 * 60},
+		},
+		Busy: []Busy{
+			{at(11, 0), at(12, 0)},
+			{at(11, 30), at(12, 30)},                                // overlaps the one above
+			{at(12, 45), at(14, 30)},                                // crosses the lunch break
+			{at(8, 0), at(9, 0)},                                    // before opening
+			{time.Date(2026, 10, 25, 22, 0, 0, 0, loc), at(10, 15)}, // time off from the day before
+		},
+	}
+	open, busy := DayLoad(in)
+	wantOpen := []Span{{600, 780}, {840, 1140}}
+	wantBusy := []Span{{600, 615}, {660, 750}, {765, 780}, {840, 870}}
+	if fmt.Sprint(open) != fmt.Sprint(wantOpen) {
+		t.Errorf("open = %v, want %v", open, wantOpen)
+	}
+	if fmt.Sprint(busy) != fmt.Sprint(wantBusy) {
+		t.Errorf("busy = %v, want %v", busy, wantBusy)
+	}
+
+	in.Date = time.Date(2026, 10, 25, 12, 0, 0, 0, loc) // Sunday: day off
+	open, busy = DayLoad(in)
+	if len(open) != 0 || len(busy) != 0 {
+		t.Errorf("day off: open = %v, busy = %v", open, busy)
 	}
 }

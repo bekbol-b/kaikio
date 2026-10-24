@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { api, type PublicMaster, type Service } from "../../api";
+import { api, type DaySlots, type PublicMaster, type Service, type Span } from "../../api";
 import { BottomBar, Button, ErrorText, IconButton, Spinner, cx } from "../../components/ui";
-import { dayOfMonth, fmtDuration, fmtMoney, fmtTime, fmtWeekdayDate, fmtWeekdayShort, ymd } from "../../time";
+import { dayOfMonth, fmtDuration, fmtMoney, fmtTime, fmtWeekdayDate, fmtWeekdayShort, hhmm, minuteOfDay, ymd } from "../../time";
 
 const DAYS = 14;
 
@@ -23,10 +23,19 @@ const PARTS = [
   { key: "evening", test: (h: number) => h >= 17 },
 ] as const;
 
+const total = (spans: Span[]) => spans.reduce((sum, x) => sum + x.end - x.start, 0);
+
+/** Part of a [from, to) scale as CSS percentages. */
+const place = (x: Span, from: number, to: number) => ({
+  offset: `${((x.start - from) / (to - from)) * 100}%`,
+  size: `${((x.end - x.start) / (to - from)) * 100}%`,
+});
+
 export default function TimeStep({
   master: m,
   service: s,
   selected,
+  notice,
   onSelect,
   onBack,
   onNext,
@@ -34,6 +43,7 @@ export default function TimeStep({
   master: PublicMaster;
   service: Service;
   selected: string | null;
+  notice: string | null;
   onSelect: (iso: string | null) => void;
   onBack: () => void;
   onNext: () => void;
@@ -52,6 +62,15 @@ export default function TimeStep({
   const [day, setDay] = useState<string | null>(null);
   const current = days.find((d) => d.date === (day ?? selectedDay ?? firstFree));
 
+  // One scale for every day's bar, so busy mornings line up across days.
+  const opens = days.flatMap((d) => d.open);
+  const from = opens.length ? Math.min(...opens.map((x) => x.start)) : 0;
+  const to = opens.length ? Math.max(...opens.map((x) => x.end)) : 1440;
+
+  const pick: Span | null = selected
+    ? { start: minuteOfDay(selected, tz), end: minuteOfDay(selected, tz) + s.duration_min }
+    : null;
+
   return (
     <div className="mx-auto min-h-dvh max-w-md pb-40">
       <StepHeader step={1} onBack={onBack} />
@@ -62,6 +81,7 @@ export default function TimeStep({
         </p>
       </div>
 
+      {notice && <p className="mx-5 mt-5 rounded-xl bg-accent-soft px-4 py-3 text-[15px]">{notice}</p>}
       {slots.isPending && <Spinner />}
       <div className="px-5">
         <ErrorText error={slots.error} />
@@ -71,29 +91,23 @@ export default function TimeStep({
       {firstFree && current && (
         <>
           <div className="no-scrollbar flex gap-1.5 overflow-x-auto px-5 pt-6">
-            {days.map((d) => {
-              const off = d.slots.length === 0;
-              const on = d.date === current.date;
-              return (
-                <button
-                  key={d.date}
-                  type="button"
-                  disabled={off}
-                  onClick={() => {
-                    setDay(d.date);
-                    if (d.date !== selectedDay) onSelect(null);
-                  }}
-                  className={cx(
-                    "flex h-16 w-[52px] shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[14px] transition disabled:cursor-default",
-                    on ? "bg-ink text-white" : off ? "text-ghost line-through" : "bg-chip hover:bg-line",
-                  )}
-                >
-                  <span className="text-xs">{d.date === today ? t("today_short") : fmtWeekdayShort(d.date)}</span>
-                  <span className="text-lg font-light">{dayOfMonth(d.date)}</span>
-                </button>
-              );
-            })}
+            {days.map((d) => (
+              <DayChip
+                key={d.date}
+                day={d}
+                today={today}
+                on={d.date === current.date}
+                from={from}
+                to={to}
+                onClick={() => {
+                  setDay(d.date);
+                  if (d.date !== selectedDay) onSelect(null);
+                }}
+              />
+            ))}
           </div>
+
+          <DayRibbon day={current} pick={current.date === selectedDay ? pick : null} duration={s.duration_min} />
 
           <div className="flex flex-col gap-5 px-5 pt-6">
             {PARTS.map((p) => {
@@ -121,20 +135,149 @@ export default function TimeStep({
                 </div>
               );
             })}
+            {current.slots.length === 0 && <p className="text-[15px] text-muted">{t("day_full")}</p>}
           </div>
         </>
       )}
 
       <BottomBar>
-        {selected && (
+        {selected && pick && (
           <span className="text-center text-[13px] text-muted first-letter:uppercase">
-            {t("you_chose", { when: `${fmtWeekdayDate(selected, tz)}, ${fmtTime(selected, tz)}` })}
+            {t("you_chose", { when: `${fmtWeekdayDate(selected, tz)}, ${fmtTime(selected, tz)}–${hhmm(pick.end)}` })}
           </span>
         )}
         <Button size="lg" disabled={!selected} onClick={onNext}>
           {t("next")}
         </Button>
       </BottomBar>
+    </div>
+  );
+}
+
+/** A day button with a thin vertical bar: the working day from top (morning) to bottom, taken parts dark. */
+function DayChip({
+  day: d,
+  today,
+  on,
+  from,
+  to,
+  onClick,
+}: {
+  day: DaySlots;
+  today: string;
+  on: boolean;
+  from: number;
+  to: number;
+  onClick: () => void;
+}) {
+  const { t } = useTranslation();
+  const off = d.open.length === 0;
+  const full = !off && d.slots.length === 0;
+  const load = off ? 0 : Math.round((total(d.busy) / total(d.open)) * 100);
+  return (
+    <button
+      type="button"
+      disabled={off}
+      onClick={onClick}
+      aria-label={`${d.date}: ${off ? t("day_off") : t("day_load", { n: load })}`}
+      className={cx(
+        "flex h-[72px] w-[60px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[14px] transition disabled:cursor-default",
+        on ? "bg-ink text-white" : off ? "text-ghost" : "bg-chip hover:bg-line",
+      )}
+    >
+      <span className={cx("flex flex-col items-center gap-0.5", (off || full) && !on && "opacity-50")}>
+        <span className="text-xs">{d.date === today ? t("today_short") : fmtWeekdayShort(d.date)}</span>
+        <span className={cx("text-lg font-light", off && "line-through")}>{dayOfMonth(d.date)}</span>
+      </span>
+      {!off && (
+        <span aria-hidden="true" className="relative h-10 w-[5px] overflow-hidden rounded-full">
+          {d.open.map((x) => {
+            const p = place(x, from, to);
+            return (
+              <span
+                key={`o${x.start}`}
+                className={cx("absolute inset-x-0", on ? "bg-white/25" : "bg-white")}
+                style={{ top: p.offset, height: p.size }}
+              />
+            );
+          })}
+          {d.busy.map((x) => {
+            const p = place(x, from, to);
+            return (
+              <span
+                key={`b${x.start}`}
+                className={cx("absolute inset-x-0", on ? "bg-accent" : "bg-ink/70")}
+                style={{ top: p.offset, height: p.size }}
+              />
+            );
+          })}
+        </span>
+      )}
+    </button>
+  );
+}
+
+/** The chosen day as one line from opening to closing: taken parts grey, the client's pick yellow. */
+function DayRibbon({ day: d, pick, duration }: { day: DaySlots; pick: Span | null; duration: number }) {
+  const { t } = useTranslation();
+  if (d.open.length === 0) return null;
+  const from = d.open[0].start;
+  const to = d.open[d.open.length - 1].end;
+  const free = total(d.open) - total(d.busy);
+  // Hour marks, at most about five so they don't crowd.
+  const stepH = Math.max(1, Math.ceil((to - from) / 60 / 5));
+  const marks: number[] = [];
+  for (let h = Math.ceil(from / 60); h * 60 <= to; h += stepH) marks.push(h * 60);
+
+  return (
+    <div className="px-5 pt-5">
+      <div className="flex items-baseline justify-between pb-2 text-[13px]">
+        <span className="text-muted">{t("day_plan")}</span>
+        <span className="text-muted">{t("free_of", { free: fmtDuration(free), all: fmtDuration(total(d.open)) })}</span>
+      </div>
+      <div className="relative h-7 overflow-hidden rounded-lg bg-surface">
+        {d.open.map((x) => {
+          const p = place(x, from, to);
+          return <span key={`o${x.start}`} className="absolute inset-y-0 bg-chip" style={{ left: p.offset, width: p.size }} />;
+        })}
+        {d.busy.map((x) => {
+          const p = place(x, from, to);
+          return (
+            <span
+              key={`b${x.start}`}
+              className="absolute inset-y-0 bg-[repeating-linear-gradient(135deg,#d6d6d2_0_4px,#e6e6e2_4px_8px)]"
+              style={{ left: p.offset, width: p.size }}
+            />
+          );
+        })}
+        {pick && (
+          <span
+            className="absolute inset-y-0 rounded-md bg-accent ring-2 ring-white"
+            style={{ left: place(pick, from, to).offset, width: place(pick, from, to).size }}
+          />
+        )}
+      </div>
+      <div className="relative h-5 text-[11px] text-faint">
+        {marks.map((x) => (
+          <span key={x} className="absolute top-1 -translate-x-1/2" style={{ left: `${((x - from) / (to - from)) * 100}%` }}>
+            {Math.floor(x / 60)}
+          </span>
+        ))}
+      </div>
+      <div className="flex gap-4 pt-1 text-xs text-muted">
+        <span className="flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-sm bg-[repeating-linear-gradient(135deg,#d6d6d2_0_2px,#e6e6e2_2px_4px)]" />
+          {t("legend_busy")}
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-sm bg-chip ring-1 ring-line" />
+          {t("legend_free")}
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-sm bg-accent" />
+          {t("legend_yours", { d: fmtDuration(duration) })}
+        </span>
+      </div>
     </div>
   );
 }
