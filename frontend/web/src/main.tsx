@@ -5,14 +5,20 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "./i18n";
 import "./index.css";
 import { ApiError } from "./api";
+import { isAppHost, isStaging } from "./hosts";
+import { applyTheme } from "./theme";
 import LoginPage from "./pages/LoginPage";
-import CabinetLayout from "./pages/CabinetLayout";
-import BookingsPage from "./pages/BookingsPage";
-import ServicesPage from "./pages/ServicesPage";
-import SchedulePage from "./pages/SchedulePage";
-import ProfilePage from "./pages/ProfilePage";
-import BookPage from "./pages/BookPage";
-import ClientBookingPage from "./pages/ClientBookingPage";
+import CabinetLayout from "./pages/cabinet/CabinetLayout";
+import TodayPage from "./pages/cabinet/TodayPage";
+import CalendarPage from "./pages/cabinet/CalendarPage";
+import ClientsPage from "./pages/cabinet/ClientsPage";
+import ClientPage from "./pages/cabinet/ClientPage";
+import ServicesPage from "./pages/cabinet/ServicesPage";
+import ProfilePage from "./pages/cabinet/ProfilePage";
+import SchedulePage from "./pages/cabinet/SchedulePage";
+import SharePage from "./pages/cabinet/SharePage";
+import BookPage from "./pages/book/BookPage";
+import DonePage from "./pages/book/DonePage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -25,24 +31,34 @@ const queryClient = new QueryClient({
 
 // The service worker belongs to the cabinet (app.kaikio.com); the client
 // booking page on kaikio.com stays a plain page.
-const isLandingHost = /^(www\.)?kaikio\.com$/.test(location.hostname) || location.port === "3000";
-if (!isLandingHost && import.meta.env.PROD) {
+if (isAppHost && import.meta.env.PROD) {
   import("virtual:pwa-register").then(({ registerSW }) => registerSW({ immediate: true }));
 }
+
+applyTheme();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
+      {isStaging && (
+        <div className="pointer-events-none fixed top-0 left-1/2 z-50 -translate-x-1/2 rounded-b-md bg-ink px-2 py-0.5 text-[10px] tracking-wider text-accent uppercase">
+          staging
+        </div>
+      )}
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/" element={<CabinetLayout />}>
-            <Route index element={<BookingsPage />} />
+            <Route index element={<TodayPage />} />
+            <Route path="calendar" element={<CalendarPage />} />
+            <Route path="clients" element={<ClientsPage />} />
+            <Route path="clients/:phone" element={<ClientPage />} />
             <Route path="services" element={<ServicesPage />} />
-            <Route path="schedule" element={<SchedulePage />} />
             <Route path="profile" element={<ProfilePage />} />
+            <Route path="schedule" element={<SchedulePage />} />
+            <Route path="share" element={<SharePage />} />
           </Route>
-          <Route path="/b/:token" element={<ClientBookingPage />} />
+          <Route path="/b/:token" element={<DonePage />} />
           <Route path="/:slug" element={<BookPage />} />
         </Routes>
       </BrowserRouter>

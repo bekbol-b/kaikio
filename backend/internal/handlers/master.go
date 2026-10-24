@@ -54,6 +54,7 @@ type profileRequest struct {
 	Bio         string `json:"bio"`
 	Phone       string `json:"phone"`
 	Address     string `json:"address"`
+	Instagram   string `json:"instagram"`
 	Locale      string `json:"locale"`
 	SlotStepMin int    `json:"slot_step_min"`
 	IsPublished *bool  `json:"is_published"`
@@ -104,6 +105,12 @@ func (h *MasterHandler) PutProfile(w http.ResponseWriter, r *http.Request) {
 		}
 		req.Phone = p
 	}
+	ig, ok := normalizeInstagram(req.Instagram)
+	if !ok {
+		httpx.Error(w, r, http.StatusBadRequest, "instagram_invalid")
+		return
+	}
+	req.Instagram = ig
 	published := true
 	if req.IsPublished != nil {
 		published = *req.IsPublished
@@ -120,16 +127,17 @@ func (h *MasterHandler) PutProfile(w http.ResponseWriter, r *http.Request) {
 	var inserted bool
 	var id int64
 	err = tx.QueryRow(ctx, `
-		INSERT INTO masters (user_id, slug, display_name, bio, phone, address, locale, slot_step_min, is_published)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		INSERT INTO masters (user_id, slug, display_name, bio, phone, address, locale, slot_step_min, is_published, instagram)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 		ON CONFLICT (user_id) DO UPDATE SET
 			slug = EXCLUDED.slug, display_name = EXCLUDED.display_name, bio = EXCLUDED.bio,
 			phone = EXCLUDED.phone, address = EXCLUDED.address, locale = EXCLUDED.locale,
+			instagram = EXCLUDED.instagram,
 			slot_step_min = EXCLUDED.slot_step_min, is_published = EXCLUDED.is_published,
 			updated_at = now()
 		RETURNING id, (xmax = 0)`,
 		middleware.UserID(r), req.Slug, req.DisplayName, strings.TrimSpace(req.Bio), req.Phone,
-		strings.TrimSpace(req.Address), req.Locale, req.SlotStepMin, published,
+		strings.TrimSpace(req.Address), req.Locale, req.SlotStepMin, published, req.Instagram,
 	).Scan(&id, &inserted)
 	if pgCode(err) == pgUniqueViolation {
 		httpx.Error(w, r, http.StatusConflict, "slug_taken")

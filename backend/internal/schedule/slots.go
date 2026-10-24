@@ -130,3 +130,60 @@ func ParseHHMM(s string) (int, error) {
 func FormatHHMM(min int) string {
 	return fmt.Sprintf("%02d:%02d", min/60, min%60)
 }
+
+// Span is a stretch of a day in minutes from midnight, [Start, End).
+type Span struct {
+	Start int `json:"start"`
+	End   int `json:"end"`
+}
+
+// DayLoad returns the day's working spans and the busy parts inside them
+// (bookings and time off, merged), so a client can see how full a day is.
+func DayLoad(in SlotsInput) (open, busy []Span) {
+	y, m, d := in.Date.In(in.Loc).Date()
+	day := time.Date(y, m, d, 0, 0, 0, 0, in.Loc)
+	next := day.AddDate(0, 0, 1)
+	wd := ISOWeekday(day)
+	minute := func(t time.Time) int {
+		if !t.After(day) {
+			return 0
+		}
+		if !t.Before(next) {
+			return 24 * 60
+		}
+		lt := t.In(in.Loc)
+		return lt.Hour()*60 + lt.Minute()
+	}
+
+	open = []Span{}
+	for _, iv := range in.Hours {
+		if iv.Weekday == wd {
+			open = append(open, Span{iv.StartMin, iv.EndMin})
+		}
+	}
+	sort.Slice(open, func(i, j int) bool { return open[i].Start < open[j].Start })
+
+	var raw []Span
+	for _, b := range in.Busy {
+		if !b.End.After(day) || !b.Start.Before(next) {
+			continue
+		}
+		s, e := minute(b.Start), minute(b.End)
+		for _, o := range open {
+			cs, ce := max(s, o.Start), min(e, o.End)
+			if cs < ce {
+				raw = append(raw, Span{cs, ce})
+			}
+		}
+	}
+	sort.Slice(raw, func(i, j int) bool { return raw[i].Start < raw[j].Start })
+	busy = []Span{}
+	for _, sp := range raw {
+		if n := len(busy); n > 0 && sp.Start <= busy[n-1].End {
+			busy[n-1].End = max(busy[n-1].End, sp.End)
+			continue
+		}
+		busy = append(busy, sp)
+	}
+	return open, busy
+}
