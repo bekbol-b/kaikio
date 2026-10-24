@@ -10,13 +10,13 @@
 ## Варианты
 
 - Задачи: GitHub Issues + Projects (рядом с кодом, агенты читают сами) / Linear / Notion.
-- Ветки: trunk-based (короткие ветки в `main`) / GitFlow (develop, release — тяжело для одного).
+- Ветки: trunk-based (короткие ветки сразу в `main`) / ветка `stage` перед `main` / полный GitFlow (develop, release, hotfix — тяжело для одного).
 - Документация: в репо в Markdown / в Notion (агенты не видят).
 
 ## Решение
 
 - GitHub Issues с шаблонами и критериями готовности, доска GitHub Projects.
-- Trunk-based: одна задача = одна ветка = один PR в `main`, squash, Conventional Commits, branch protection.
+- Короткие ветки задач + две постоянные ветки (решение Бекбола 2026-10-24): задача = ветка = PR в `stage` (squash), `stage` работает на staging; выпуск — PR `stage` → `main` merge-коммитом и тег. Срочные фиксы в `main` с обратным мержем в `stage`. Conventional Commits, branch protection на обе ветки.
 - CI на GitHub Actions: gofmt, vet, Go-тесты на Postgres, сборка фронта, Playwright smoke.
 - `CLAUDE.md` (и `AGENTS.md`) как вход для агентов, `docs/` для архитектуры и правил, ADR для решений, `CHANGELOG.md` по Keep a Changelog.
 - Отдельные плагины для мульти-агентной работы не ставим: параллельность дают отдельные треды и ветки, а безопасность — маленькие задачи и CI.

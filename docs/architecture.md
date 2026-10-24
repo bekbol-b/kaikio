@@ -48,8 +48,8 @@ Kaikio — монорепо из Go API, React-приложения и стат�
 
 | Окружение | Где | Адреса |
 | --- | --- | --- |
-| Прод | Mac, `~/Desktop/go/kaikio`, `docker-compose.yml` | kaikio.com, app.kaikio.com |
-| Staging | Mac, отдельный worktree, `docker-compose.staging.yml` | staging.kaikio.com, app-staging.kaikio.com |
+| Прод (ветка `main`, последний тег) | Mac, `~/Desktop/go/kaikio`, `docker-compose.yml` | kaikio.com, app.kaikio.com |
+| Staging (ветка `stage`) | Mac, worktree `~/Desktop/go/kaikio-staging`, `docker-compose.staging.yml` (приходит с PR #2) | staging.kaikio.com, app-staging.kaikio.com |
 | Локально | `make web-dev` + `go run` | localhost:5173, :8080 |
 | CI | GitHub Actions | Postgres в service-контейнере |
 
