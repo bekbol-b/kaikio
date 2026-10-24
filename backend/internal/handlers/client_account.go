@@ -40,6 +40,12 @@ func (h *PublicHandler) StartClientLogin(w http.ResponseWriter, r *http.Request)
 		httpx.Error(w, r, http.StatusServiceUnavailable, "telegram_unavailable")
 		return
 	}
+	// Old attempts and sessions go here, so neither table grows forever.
+	if _, err := h.DB.Exec(r.Context(), `WITH a AS (DELETE FROM client_logins WHERE created_at < now() - interval '1 day')
+		DELETE FROM client_sessions WHERE expires_at < now()`); err != nil {
+		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		return
+	}
 	code := newToken()
 	secret, hash := auth.NewResetToken()
 	if _, err := h.DB.Exec(r.Context(), `INSERT INTO client_logins (code, secret_hash) VALUES ($1, $2)`, code, hash); err != nil {
