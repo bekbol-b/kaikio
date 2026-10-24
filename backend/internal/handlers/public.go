@@ -260,13 +260,15 @@ func (h *PublicHandler) CreateBooking(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// A signed-in client booking with their own number gets reminders at once.
+	chat := h.sessionChat(ctx, r, phone)
 	token := newToken()
 	b, err := scanBooking(h.DB.QueryRow(ctx, `
 		INSERT INTO bookings (master_id, service_id, service_name, price, duration_min,
-			client_name, client_phone, client_note, client_locale, starts_at, ends_at, cancel_token)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING `+bookingCols,
+			client_name, client_phone, client_note, client_locale, starts_at, ends_at, cancel_token, telegram_chat_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING `+bookingCols,
 		m.ID, s.ID, s.Name, s.Price, s.DurationMin, req.ClientName, phone, req.ClientNote,
-		req.Locale, startsAt, endsAt, token))
+		req.Locale, startsAt, endsAt, token, chat))
 	// The exclusion constraint catches two clients racing for one slot.
 	if pgCode(err) == pgExclusionViolation {
 		httpx.Error(w, r, http.StatusConflict, "slot_unavailable")
@@ -279,7 +281,7 @@ func (h *PublicHandler) CreateBooking(w http.ResponseWriter, r *http.Request) {
 	h.Notify.Notify(b.ID, evCreated, time.Time{})
 	httpx.JSON(w, http.StatusCreated, bookResponse{
 		Booking: *b, CancelToken: token, MasterName: m.DisplayName, MasterSlug: m.Slug,
-		Address: m.Address, MasterPhone: m.Phone, Timezone: m.Timezone, TelegramBot: h.botName(),
+		Address: m.Address, MasterPhone: m.Phone, Timezone: m.Timezone, TelegramBot: h.botName(), Telegram: chat != nil,
 	})
 }
 

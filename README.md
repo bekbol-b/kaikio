@@ -59,6 +59,10 @@ docker compose -f docker-compose.staging.yml --env-file .env.staging up -d --bui
   `POST /api/public/masters/{slug}/bookings`, `GET /api/public/bookings/{token}`, `POST /api/public/bookings/{token}/cancel`,
   `POST /api/public/bookings/{token}/accept` (клиент согласен с переносом), `POST /api/public/bookings/{token}/reschedule` (`starts_at`, свободный слот),
   `POST /api/public/bookings/{token}/review` (`rating` 1–5, `text`; в `GET` брони есть `review` и `can_review`); в брони также `telegram_bot` (имя бота или пусто) и `telegram` (напоминания идут в чат)
+- Аккаунт клиента (вход через Telegram-бота, сессия в заголовке `X-Client-Token`):
+  `POST /api/client/login` (`code`, `secret`, `url` на бота; 503 без бота), `POST /api/client/login/check` (`code`, `secret`; 202 пока номер не прислан, 200 с `token` один раз, 410 если устарело),
+  `GET /api/client/me` (`phone`, `name`), `GET /api/client/bookings` (записи с этим номером у всех мастеров), `POST /api/client/logout`.
+  Если клиент записывается со своим номером, пока вошёл, напоминания в Telegram включаются сами
 
 ## Локальная разработка бэкенда без Docker
 

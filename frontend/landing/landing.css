@@ -137,6 +137,8 @@ a.dark:hover { background: var(--block-hover); }
 .dark .btn { align-self: flex-start; }
 
 footer { margin-top: 56px; padding: 20px 0 32px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--muted); }
+footer a { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); }
+footer a:hover { color: var(--ink); }
 .langs { display: flex; gap: 6px; }
 /* Language switch in the header: visible right away, so a visitor who
    doesn't read Russian finds Kyrgyz or English before leaving. */

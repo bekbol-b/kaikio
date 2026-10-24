@@ -123,6 +123,11 @@ func main() {
 	mux.HandleFunc("GET /api/public/photos/{key...}", public.ServePhoto)
 	mux.HandleFunc("GET /api/public/masters/{slug}/reviews", public.ListReviews)
 	mux.HandleFunc("POST /api/public/bookings/{token}/review", public.CreateReview)
+	mux.HandleFunc("POST /api/client/login", public.StartClientLogin)
+	mux.HandleFunc("POST /api/client/login/check", public.CheckClientLogin)
+	mux.HandleFunc("GET /api/client/me", public.ClientMe)
+	mux.HandleFunc("GET /api/client/bookings", public.ClientBookings)
+	mux.HandleFunc("POST /api/client/logout", public.ClientLogout)
 
 	addr := ":" + cfg.AppPort
 	log.Printf("listening on %s", addr)

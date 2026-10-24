@@ -222,6 +222,11 @@ function Booking({
         >
           {cancelled || past ? t("book_again") : t("to_master_page")}
         </Link>
+        {b.telegram_bot && (
+          <Link to="/my" className={buttonCls("ghost")}>
+            {t("my_bookings_link")}
+          </Link>
+        )}
       </div>
     </>
   );

@@ -120,6 +120,11 @@ func newTestEnv(t *testing.T) *testEnv {
 	mux.HandleFunc("GET /api/public/photos/{key...}", public.ServePhoto)
 	mux.HandleFunc("GET /api/public/masters/{slug}/reviews", public.ListReviews)
 	mux.HandleFunc("POST /api/public/bookings/{token}/review", public.CreateReview)
+	mux.HandleFunc("POST /api/client/login", public.StartClientLogin)
+	mux.HandleFunc("POST /api/client/login/check", public.CheckClientLogin)
+	mux.HandleFunc("GET /api/client/me", public.ClientMe)
+	mux.HandleFunc("GET /api/client/bookings", public.ClientBookings)
+	mux.HandleFunc("POST /api/client/logout", public.ClientLogout)
 	mux.Handle("PUT /api/master/schedule/hours", authed(master.PutWorkingHours))
 	mux.Handle("GET /api/master/bookings", authed(master.ListBookings))
 	mux.Handle("POST /api/master/bookings", authed(master.CreateBooking))
@@ -147,9 +152,10 @@ func newTestEnv(t *testing.T) *testEnv {
 }
 
 type client struct {
-	t     *testing.T
-	base  string
-	token string
+	t      *testing.T
+	base   string
+	token  string
+	header map[string]string
 }
 
 // do sends body as JSON, checks the status and decodes the response into out.
@@ -163,6 +169,9 @@ func (c *client) do(method, path string, body any, wantStatus int, out any) {
 	req.Header.Set("Content-Type", "application/json")
 	if c.token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.token)
+	}
+	for k, v := range c.header {
+		req.Header.Set(k, v)
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {

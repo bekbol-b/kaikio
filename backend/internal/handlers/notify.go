@@ -145,8 +145,14 @@ func (n *Notifier) HandleUpdate(ctx context.Context, u telegram.Update) {
 			log.Printf("telegram reply: %v", err)
 		}
 	}
+	if msg.Contact != nil {
+		n.confirmClientLogin(ctx, msg, lang)
+		return
+	}
 	cmd, payload, _ := strings.Cut(strings.TrimSpace(msg.Text), " ")
 	switch {
+	case cmd == "/start" && strings.HasPrefix(payload, "l_"):
+		n.startClientLogin(ctx, chat, strings.TrimPrefix(payload, "l_"), lang)
 	case cmd == "/stop":
 		_, err1 := n.DB.Exec(ctx, `UPDATE bookings SET telegram_chat_id = NULL WHERE telegram_chat_id = $1`, chat)
 		_, err2 := n.DB.Exec(ctx, `UPDATE masters SET telegram_chat_id = NULL WHERE telegram_chat_id = $1`, chat)

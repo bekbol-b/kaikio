@@ -30,6 +30,10 @@ func (b *fakeBot) Send(_ context.Context, chat int64, text string) error {
 	return nil
 }
 
+func (b *fakeBot) SendMarkup(ctx context.Context, chat int64, text string, _ any) error {
+	return b.Send(ctx, chat, text)
+}
+
 // take waits for a message to chat containing want (notifications are sent
 // in the background) and forgets everything sent so far.
 func (b *fakeBot) take(t *testing.T, chat int64, want string) {

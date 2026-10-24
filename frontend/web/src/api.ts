@@ -235,6 +235,41 @@ export function setToken(token: string | null) {
   }
 }
 
+// The client's own session from "Sign in with Telegram"; separate from the master's.
+const CLIENT_SESSION_KEY = "kaikio_client_session";
+
+export function getClientToken(): string | null {
+  try {
+    return localStorage.getItem(CLIENT_SESSION_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setClientToken(token: string | null) {
+  try {
+    if (token) localStorage.setItem(CLIENT_SESSION_KEY, token);
+    else localStorage.removeItem(CLIENT_SESSION_KEY);
+  } catch {
+    // storage blocked: the client signs in again next time
+  }
+}
+
+/** One booking in the client's "My bookings". */
+export interface MyBooking {
+  service_id: number | null;
+  service_name: string;
+  price: number;
+  starts_at: string;
+  ends_at: string;
+  status: BookingStatus;
+  cancel_token: string;
+  master_name: string;
+  master_slug: string;
+  address: string;
+  timezone: string;
+}
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { "X-Lang": i18n.language };
   // A FormData body (a photo upload) sets its own multipart Content-Type.
@@ -242,6 +277,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   if (body !== undefined && !form) headers["Content-Type"] = "application/json";
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
+  const clientToken = getClientToken();
+  if (clientToken) headers["X-Client-Token"] = clientToken;
 
   const res = await fetch(path, {
     method,
@@ -257,6 +294,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
       setToken(null);
       location.replace("/login");
     }
+    if (res.status === 401 && clientToken && path.startsWith("/api/client/")) setClientToken(null);
     throw new ApiError(res.status, data.error ?? "internal", data.message ?? i18n.t("error_generic"));
   }
   return data as T;
@@ -340,6 +378,13 @@ export const api = {
     request<ClientBooking>("POST", `/api/public/bookings/${token}/review`, { rating, text }),
   publicReviews: (slug: string, before = 0) =>
     request<ReviewPage>("GET", `/api/public/masters/${encodeURIComponent(slug)}/reviews?before=${before}`),
+  startClientLogin: () => request<{ code: string; secret: string; url: string }>("POST", "/api/client/login"),
+  // 202 (pending) has no token yet.
+  checkClientLogin: (code: string, secret: string) =>
+    request<{ status?: "pending"; token?: string; phone?: string }>("POST", "/api/client/login/check", { code, secret }),
+  clientMe: () => request<{ phone: string; name: string }>("GET", "/api/client/me"),
+  clientBookings: () => request<MyBooking[]>("GET", "/api/client/bookings"),
+  clientLogout: () => request<void>("POST", "/api/client/logout"),
   rescheduleClientBooking: (token: string, starts_at: string) =>
     request<ClientBooking>("POST", `/api/public/bookings/${token}/reschedule`, { starts_at }),
 };
