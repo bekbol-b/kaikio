@@ -171,7 +171,12 @@ func (h *MasterHandler) GetClient(w http.ResponseWriter, r *http.Request) {
 	if m == nil {
 		return
 	}
+	// Not `ok`: a number stored before validation got stricter must still open.
 	phone, _ := normalizePhone(r.PathValue("phone"))
+	if phone == "" {
+		httpx.Error(w, r, http.StatusNotFound, "client_not_found")
+		return
+	}
 	ctx := r.Context()
 	clients, err := h.loadClients(ctx, m.ID, phone)
 	if err != nil {
@@ -198,6 +203,10 @@ func (h *MasterHandler) GetClient(w http.ResponseWriter, r *http.Request) {
 		}
 		history = append(history, *b)
 	}
+	if err := rows.Err(); err != nil {
+		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		return
+	}
 	httpx.JSON(w, http.StatusOK, map[string]any{"client": clients[0], "bookings": history})
 }
 
@@ -214,7 +223,12 @@ func (h *MasterHandler) PutClientNote(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, r, http.StatusBadRequest, "invalid_body")
 		return
 	}
+	// Not `ok`: a number stored before validation got stricter must still open.
 	phone, _ := normalizePhone(r.PathValue("phone"))
+	if phone == "" {
+		httpx.Error(w, r, http.StatusNotFound, "client_not_found")
+		return
+	}
 	ctx := r.Context()
 	var exists bool
 	if err := h.DB.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM bookings WHERE master_id = $1 AND client_phone = $2)`,

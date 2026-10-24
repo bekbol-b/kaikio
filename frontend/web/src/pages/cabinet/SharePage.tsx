@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
+import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
-import { Button, IconButton, RowLink, buttonCls } from "../../components/ui";
+import { Button, IconButton, RowLink, buttonCls, canGoBack } from "../../components/ui";
 import { publicURL, shortURL } from "../../hosts";
 import { useMaster } from "./CabinetLayout";
 import { markShared } from "./SetupCard";
@@ -9,6 +10,7 @@ import { markShared } from "./SetupCard";
 export default function SharePage() {
   const { t } = useTranslation();
   const master = useMaster();
+  const navigate = useNavigate();
   const url = publicURL(master.slug);
   const [qr, setQr] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -46,7 +48,7 @@ export default function SharePage() {
   return (
     <div className="pb-6">
       <div className="px-5 pt-4">
-        <IconButton icon="back" label={t("back")} onClick={() => history.back()} />
+        <IconButton icon="back" label={t("back")} onClick={() => (canGoBack() ? history.back() : navigate("/"))} />
       </div>
       <h1 className="display px-5 pt-5 text-[32px]">{t("your_link")}</h1>
       <p className="px-5 pt-2 text-[15px] text-muted">{t("your_link_sub")}</p>

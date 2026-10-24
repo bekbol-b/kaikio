@@ -14,13 +14,16 @@ type Row = { kind: "booking"; start: number; booking: Booking } | { kind: "free"
 
 /** Free stretches of today's working hours from `from` on, minus bookings and time off. */
 function freeGaps(schedule: Schedule, bookings: Booking[], today: string, tz: string, from: number) {
-  const busy: [number, number][] = bookings.map((b) => [minuteOfDay(b.starts_at, tz), minuteOfDay(b.ends_at, tz) || 1440]);
-  for (const off of schedule.time_off) {
-    const s = ymd(new Date(off.starts_at), tz);
-    const e = ymd(new Date(off.ends_at), tz);
-    if (s > today || e < today) continue;
-    busy.push([s < today ? 0 : minuteOfDay(off.starts_at, tz), e > today ? 1440 : minuteOfDay(off.ends_at, tz)]);
-  }
+  // A span that starts before today or ends after it (23:30–00:30) is clipped to the day.
+  const busy: [number, number][] = [];
+  const add = (from: string, to: string) => {
+    const s = ymd(new Date(from), tz);
+    const e = ymd(new Date(to), tz);
+    if (s > today || e < today) return;
+    busy.push([s < today ? 0 : minuteOfDay(from, tz), e > today ? 1440 : minuteOfDay(to, tz)]);
+  };
+  for (const b of bookings) add(b.starts_at, b.ends_at);
+  for (const off of schedule.time_off) add(off.starts_at, off.ends_at);
   busy.sort((a, b) => a[0] - b[0]);
 
   const gaps: { start: number; end: number }[] = [];

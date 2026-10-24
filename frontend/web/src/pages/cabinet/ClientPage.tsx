@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, type Booking } from "../../api";
-import { Badge, Button, ErrorText, IconButton, Initial, Spinner, Textarea, buttonCls, cx } from "../../components/ui";
+import { Badge, Button, ErrorText, IconButton, Initial, Spinner, Textarea, buttonCls, canGoBack, cx } from "../../components/ui";
 import { fmtDayMonth, fmtMoney, fmtPhone, waNumber } from "../../time";
 import BookingSheet, { isCancelled, statusTone } from "./BookingSheet";
 import { useMaster, useNewBooking } from "./CabinetLayout";
@@ -13,6 +13,7 @@ export default function ClientPage() {
   const { phone = "" } = useParams();
   const { t } = useTranslation();
   const master = useMaster();
+  const navigate = useNavigate();
   const newBooking = useNewBooking();
   const tz = master.timezone;
   const query = useQuery({ queryKey: ["client", phone], queryFn: () => api.client(phone) });
@@ -34,7 +35,7 @@ export default function ClientPage() {
   return (
     <div className="pb-6">
       <div className="px-5 pt-4">
-        <IconButton icon="back" label={t("back")} onClick={() => history.back()} />
+        <IconButton icon="back" label={t("back")} onClick={() => (canGoBack() ? history.back() : navigate("/clients"))} />
       </div>
 
       <div className="flex items-center gap-4 px-5 pt-5">
@@ -130,6 +131,7 @@ function NoteEditor({ phone, note }: { phone: string; note: string }) {
     mutationFn: () => api.saveClientNote(phone, value),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["clients"] });
+      qc.invalidateQueries({ queryKey: ["client", phone] });
       setSaved(true);
       setTimeout(() => setSaved(false), 1500);
     },

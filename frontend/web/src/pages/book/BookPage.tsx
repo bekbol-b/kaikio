@@ -3,7 +3,7 @@ import { useParams, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, ApiError } from "../../api";
-import { Spinner, HeaderTools } from "../../components/ui";
+import { Spinner, HeaderTools, canGoBack } from "../../components/ui";
 import { Bird, Logo } from "../../components/Logo";
 import MasterHome from "./MasterHome";
 import ServiceView from "./ServiceView";
@@ -59,7 +59,10 @@ export default function BookPage() {
   const m = master.data;
   const service = m.services.find((s) => String(s.id) === params.get("service")) ?? null;
   const go = (next: Record<string, string>) => setParams(next);
-  const back = () => history.back();
+  // A shared link can open mid-flow in a fresh tab, so step back by URL when there is no history.
+  const up: Record<string, string> =
+    step === "confirm" ? { service: String(service?.id), step: "time" } : step === "time" ? { service: String(service?.id) } : {};
+  const back = () => (canGoBack() ? history.back() : setParams(up, { replace: true }));
 
   if (service && step === "confirm" && slot) {
     return (
@@ -71,7 +74,7 @@ export default function BookPage() {
         onTaken={(msg) => {
           setSlot(null);
           setNotice(msg);
-          history.back();
+          back();
         }}
       />
     );

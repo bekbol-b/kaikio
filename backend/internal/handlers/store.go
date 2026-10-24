@@ -195,6 +195,10 @@ func normalizePhone(p string) (string, bool) {
 	case len(digits) == 12 && strings.HasPrefix(digits, "996"):
 		p = "+" + digits
 	}
+	// A Kyrgyz number is always +996 and nine digits; a wrong length is a typo, not a foreign number.
+	if strings.HasPrefix(p, "+996") && len(p) != 13 {
+		return p, false
+	}
 	return p, phoneRe.MatchString(p)
 }
 

@@ -107,15 +107,19 @@ export function PhoneInput({
   );
 }
 
-/** What PhoneInput holds, as the API expects it. A full international number is kept as typed. */
+/**
+ * What PhoneInput holds, as the API expects it. Only the nine local digits get +996;
+ * anything else goes as typed and the backend's normalizePhone decides.
+ */
 export function fullPhone(v: string): string {
   const s = v.trim();
-  if (s.startsWith("+")) return s;
   const digits = s.replace(/\D/g, "");
-  if (digits.startsWith("996") && digits.length === 12) return "+" + digits;
-  if (digits.startsWith("0") && digits.length === 10) return "+996" + digits.slice(1);
-  return "+996" + digits;
+  if (!s.startsWith("+") && digits.length === 9 && digits[0] !== "0") return "+996" + digits;
+  return s;
 }
+
+/** True when this tab has an earlier page of ours to go back to (react-router keeps idx in history.state). */
+export const canGoBack = () => (window.history.state?.idx ?? 0) > 0;
 
 /** The nine local digits of a +996 number, for prefilling PhoneInput. */
 export const localPhone = (p: string) => (p.startsWith("+996") ? p.slice(4) : p);

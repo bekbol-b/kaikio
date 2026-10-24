@@ -13,6 +13,8 @@ func TestNormalizePhone(t *testing.T) {
 		{"996555123456", "+996555123456", true},
 		{"+7 701 123 45 67", "+77011234567", true},
 		{"12345", "12345", false},
+		{"+996 555 12 34 5", "+99655512345", false},
+		{"+996 555 12 34 567", "+9965551234567", false},
 	}
 	for _, c := range cases {
 		got, ok := normalizePhone(c.in)
