@@ -4,7 +4,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import i18n from "../../i18n";
 import { api, type Booking, type BookingStatus } from "../../api";
-import { Badge, Button, ErrorText, Field, Input, Sheet, Textarea, buttonCls } from "../../components/ui";
+import { Badge, Button, ErrorText, Field, Icon, Input, Sheet, Textarea, buttonCls } from "../../components/ui";
+import { Stars } from "../../components/Stars";
 import { publicOrigin } from "../../hosts";
 import { fmtDayMonth, fmtMoney, fmtPhone, fmtTime, fmtWeekdayDate, waNumber, ymd } from "../../time";
 
@@ -131,6 +132,7 @@ export default function BookingSheet({ booking: b, tz, onClose }: { booking: Boo
             )}
           </div>
         )}
+        <ReviewRow booking={b} onOpen={onClose} />
         {(b.status === "completed" || b.status === "no_show") && (
           <Button variant="ghost" className="self-center" disabled={update.isPending} onClick={() => update.mutate("confirmed")}>
             {t("undo_mark")}
@@ -139,6 +141,43 @@ export default function BookingSheet({ booking: b, tz, onClose }: { booking: Boo
         <ErrorText error={update.error} />
       </div>
     </Sheet>
+  );
+}
+
+const REVIEW_DAYS = 30;
+
+/**
+ * After a visit: the client's stars, or a WhatsApp message asking for a
+ * review, in the client's language, with the link to their booking page.
+ */
+function ReviewRow({ booking: b, onOpen }: { booking: Booking; onOpen: () => void }) {
+  const { t } = useTranslation();
+  if (b.review_rating !== null) {
+    return (
+      <Link to="/reviews" onClick={onOpen} className="flex items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3.5">
+        <span className="text-[15px]">{t("client_review")}</span>
+        <span className="flex items-center gap-2">
+          <Stars rating={b.review_rating} />
+          <Icon name="next" size={16} className="text-faint" strokeWidth={2} />
+        </span>
+      </Link>
+    );
+  }
+  const now = Date.now();
+  const visit = b.status === "completed" || (b.status === "confirmed" && new Date(b.ends_at).getTime() < now);
+  const recent = now - new Date(b.starts_at).getTime() < REVIEW_DAYS * 86_400_000;
+  if (!visit || !recent || !b.client_token) return null;
+  const ct = i18n.getFixedT(b.client_locale || i18n.language);
+  const text = ct("wa_review", { name: b.client_name, link: `${publicOrigin()}/b/${b.client_token}` });
+  return (
+    <a
+      className={buttonCls("secondary", "lg")}
+      href={`https://wa.me/${waNumber(b.client_phone)}?text=${encodeURIComponent(text)}`}
+      target="_blank"
+      rel="noopener"
+    >
+      {t("ask_review")}
+    </a>
   );
 }
 
@@ -243,7 +282,9 @@ function TellClient({ kind, before, after, tz }: { kind: "move" | "cancel"; befo
       <p className="text-[15px] text-body">
         {kind === "move" ? t("moved_text", { when: when(after.starts_at) }) : t("cancelled_text")} {t("tell_client")}
       </p>
-      <p className="rounded-2xl bg-surface p-4 text-[15px] leading-relaxed whitespace-pre-line text-body [overflow-wrap:anywhere]">{text}</p>
+      <p className="rounded-2xl bg-surface p-4 text-[15px] leading-relaxed whitespace-pre-line text-body [overflow-wrap:anywhere]">
+        {text}
+      </p>
       <a
         className={buttonCls("primary", "lg")}
         href={`https://wa.me/${waNumber(after.client_phone)}?text=${encodeURIComponent(text)}`}

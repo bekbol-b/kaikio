@@ -153,13 +153,14 @@ func slotsInput(m *models.Master, hours []schedule.Interval, busy []schedule.Bus
 }
 
 const bookingCols = `id, service_id, service_name, price, duration_min, client_name, client_phone,
-	client_note, client_locale, starts_at, ends_at, status, source, created_at, master_message, moved_from, cancel_token`
+	client_note, client_locale, starts_at, ends_at, status, source, created_at, master_message, moved_from, cancel_token,
+	(SELECT rating FROM reviews WHERE reviews.booking_id = bookings.id)`
 
 func scanBooking(row pgx.Row) (*models.Booking, error) {
 	var b models.Booking
 	if err := row.Scan(&b.ID, &b.ServiceID, &b.ServiceName, &b.Price, &b.DurationMin, &b.ClientName,
 		&b.ClientPhone, &b.ClientNote, &b.ClientLocale, &b.StartsAt, &b.EndsAt, &b.Status, &b.Source, &b.CreatedAt,
-		&b.MasterMessage, &b.MovedFrom, &b.ClientToken); err != nil {
+		&b.MasterMessage, &b.MovedFrom, &b.ClientToken, &b.ReviewRating); err != nil {
 		return nil, err
 	}
 	return &b, nil

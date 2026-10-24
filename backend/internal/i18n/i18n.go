@@ -215,6 +215,31 @@ var messages = map[string]map[string]string{
 		"ru": "Некорректный сменный график: нужно от 1 до 14 рабочих и выходных дней и дата первого рабочего дня",
 		"en": "Invalid shift pattern: it needs 1 to 14 working days and days off, and the date of the first working day",
 	},
+	"review_not_allowed": {
+		"ky": "Бул жазылууга пикир калтырууга болбойт: визит али боло элек же 30 күндөн ашык өттү",
+		"ru": "Отзыв можно оставить только после визита и не позже чем через 30 дней",
+		"en": "You can leave a review only after the visit and within 30 days",
+	},
+	"review_exists": {
+		"ky": "Бул визитке пикир мурун эле калтырылган",
+		"ru": "Отзыв об этом визите уже оставлен",
+		"en": "This visit already has a review",
+	},
+	"rating_invalid": {
+		"ky": "1ден 5ке чейин баа коюңуз",
+		"ru": "Поставьте оценку от 1 до 5",
+		"en": "Choose a rating from 1 to 5",
+	},
+	"hide_reason_invalid": {
+		"ky": "Жашыруунун себебин тандаңыз",
+		"ru": "Выберите причину, почему скрываете отзыв",
+		"en": "Choose why you're hiding the review",
+	},
+	"review_not_found": {
+		"ky": "Пикир табылган жок",
+		"ru": "Отзыв не найден",
+		"en": "Review not found",
+	},
 	"booking_not_reschedulable": {
 		"ky": "Бул жазылууну башка убакытка которууга болбойт",
 		"ru": "Эту запись нельзя перенести",

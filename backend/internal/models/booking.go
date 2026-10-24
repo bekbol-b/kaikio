@@ -72,6 +72,8 @@ type Booking struct {
 	MovedFrom     *time.Time `json:"moved_from"`
 	// The secret of the client's booking page /b/<token>.
 	ClientToken string `json:"client_token,omitempty"`
+	// The client's review of this visit, if they left one.
+	ReviewRating *int `json:"review_rating"`
 }
 
 const (

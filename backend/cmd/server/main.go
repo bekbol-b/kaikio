@@ -82,6 +82,8 @@ func main() {
 	mux.Handle("POST /api/master/photos", authed(master.UploadPhoto))
 	mux.Handle("PUT /api/master/photos/order", authed(master.OrderPhotos))
 	mux.Handle("DELETE /api/master/photos/{id}", authed(master.DeletePhoto))
+	mux.Handle("GET /api/master/reviews", authed(master.ListReviews))
+	mux.Handle("PATCH /api/master/reviews/{id}", authed(master.UpdateReview))
 	mux.Handle("GET /api/master/clients", authed(master.ListClients))
 	mux.Handle("GET /api/master/clients/{phone}", authed(master.GetClient))
 	mux.Handle("PUT /api/master/clients/{phone}/note", authed(master.PutClientNote))
@@ -96,6 +98,8 @@ func main() {
 	mux.HandleFunc("POST /api/public/bookings/{token}/accept", public.AcceptBooking)
 	mux.HandleFunc("POST /api/public/bookings/{token}/reschedule", public.RescheduleBooking)
 	mux.HandleFunc("GET /api/public/photos/{key...}", public.ServePhoto)
+	mux.HandleFunc("GET /api/public/masters/{slug}/reviews", public.ListReviews)
+	mux.HandleFunc("POST /api/public/bookings/{token}/review", public.CreateReview)
 
 	addr := ":" + cfg.AppPort
 	log.Printf("listening on %s", addr)

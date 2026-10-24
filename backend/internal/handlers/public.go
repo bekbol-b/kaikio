@@ -39,6 +39,8 @@ type publicMaster struct {
 	Locale      string           `json:"locale"`
 	Services    []models.Service `json:"services"`
 	Photos      []Photo          `json:"photos"`
+	Rating      RatingSummary    `json:"rating"`
+	Reviews     []Review         `json:"reviews"` // the newest few; the rest via /reviews
 }
 
 func (h *PublicHandler) master(w http.ResponseWriter, r *http.Request) *models.Master {
@@ -83,9 +85,23 @@ func (h *PublicHandler) GetMaster(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, r, http.StatusInternalServerError, "internal")
 		return
 	}
+	rating, err := ratingSummary(r.Context(), h.DB, m.ID)
+	if err != nil {
+		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		return
+	}
+	if rating.Count < minReviewsForAverage {
+		rating.Average = nil
+	}
+	reviews, _, err := listReviews(r.Context(), h.DB, m.ID, 0, 3, true)
+	if err != nil {
+		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		return
+	}
 	httpx.JSON(w, http.StatusOK, publicMaster{
 		Slug: m.Slug, DisplayName: m.DisplayName, Bio: m.Bio, Phone: m.Phone, Address: m.Address,
 		Instagram: m.Instagram, Timezone: m.Timezone, Locale: m.Locale, Services: services, Photos: photos,
+		Rating: rating, Reviews: reviews,
 	})
 }
 
@@ -180,6 +196,9 @@ type bookResponse struct {
 	Address     string `json:"address"`
 	MasterPhone string `json:"master_phone"`
 	Timezone    string `json:"timezone"`
+	// The client's review of the visit, or whether they may leave one now.
+	Review    *Review `json:"review"`
+	CanReview bool    `json:"can_review"`
 }
 
 func (h *PublicHandler) CreateBooking(w http.ResponseWriter, r *http.Request) {
@@ -275,9 +294,20 @@ func (h *PublicHandler) bookingByToken(w http.ResponseWriter, r *http.Request) (
 }
 
 func (h *PublicHandler) GetBooking(w http.ResponseWriter, r *http.Request) {
-	if b, ok := h.bookingByToken(w, r); ok {
-		httpx.JSON(w, http.StatusOK, b)
+	h.writeBooking(w, r, http.StatusOK)
+}
+
+// writeBooking answers with the client's booking page data.
+func (h *PublicHandler) writeBooking(w http.ResponseWriter, r *http.Request, status int) {
+	b, ok := h.bookingByToken(w, r)
+	if !ok {
+		return
 	}
+	if err := h.clientReview(r.Context(), b); err != nil {
+		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		return
+	}
+	httpx.JSON(w, status, b)
 }
 
 // CancelBooking lets the client cancel a confirmed booking that hasn't started.

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { api, type Schedule } from "../../api";
 import { Button, LangSwitch, PageTitle, RowLink, ThemeSwitch } from "../../components/ui";
 import ProfileForm from "../../components/ProfileForm";
+import { fmtRating } from "../../components/Stars";
 import { publicURL, shortURL } from "../../hosts";
 import { logout, useMaster } from "./CabinetLayout";
 
@@ -29,6 +30,8 @@ export default function ProfilePage() {
   const schedule = useQuery({ queryKey: ["schedule"], queryFn: api.schedule });
   const me = useQuery({ queryKey: ["me"], queryFn: api.me });
   const photos = useQuery({ queryKey: ["photos"], queryFn: api.photos });
+  const reviews = useQuery({ queryKey: ["reviews-summary"], queryFn: () => api.reviews() });
+  const rating = reviews.data?.rating;
   const url = publicURL(master.slug);
   const short = t("weekdays_short", { returnObjects: true }) as string[];
 
@@ -48,6 +51,19 @@ export default function ProfilePage() {
           to="/photos"
           title={t("photos_title")}
           sub={photos.data ? t("photos_count", { count: photos.data.length, max: 20 }) : ""}
+        />
+        <RowLink
+          to="/reviews"
+          title={t("reviews_title")}
+          sub={
+            !rating
+              ? ""
+              : rating.count
+                ? [rating.average !== null && `${fmtRating(rating.average)} ★`, t("reviews_n", { count: rating.count })]
+                    .filter(Boolean)
+                    .join(" · ")
+                : t("reviews_none")
+          }
         />
         <RowLink to="/account" title={t("account_security")} sub={me.data?.email ?? ""} />
         <div className="flex min-h-14 items-center justify-between rounded-[14px] bg-surface px-4">
