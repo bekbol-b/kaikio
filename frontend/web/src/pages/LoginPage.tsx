@@ -50,7 +50,7 @@ export default function LoginPage() {
               setMode(m);
               submit.reset();
             }}
-            className={cx("h-[38px] cursor-pointer rounded-[10px] text-sm transition", mode === m ? "bg-white" : "text-muted")}
+            className={cx("h-[38px] cursor-pointer rounded-[10px] text-sm transition", mode === m ? "bg-paper" : "text-muted")}
           >
             {t(m)}
           </button>

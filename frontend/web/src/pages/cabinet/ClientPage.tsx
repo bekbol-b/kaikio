@@ -147,7 +147,7 @@ function NoteEditor({ phone, note }: { phone: string; note: string }) {
         value={value}
         onChange={(e) => setValue(e.target.value)}
         onBlur={() => value !== note && save.mutate()}
-        className="bg-accent-soft focus:bg-white"
+        className="bg-accent-soft focus:bg-paper"
       />
       <ErrorText error={save.error} />
     </section>

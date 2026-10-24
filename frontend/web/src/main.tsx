@@ -6,6 +6,7 @@ import "./i18n";
 import "./index.css";
 import { ApiError } from "./api";
 import { isAppHost, isStaging } from "./hosts";
+import { applyTheme } from "./theme";
 import LoginPage from "./pages/LoginPage";
 import CabinetLayout from "./pages/cabinet/CabinetLayout";
 import TodayPage from "./pages/cabinet/TodayPage";
@@ -33,6 +34,8 @@ const queryClient = new QueryClient({
 if (isAppHost && import.meta.env.PROD) {
   import("virtual:pwa-register").then(({ registerSW }) => registerSW({ immediate: true }));
 }
+
+applyTheme();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

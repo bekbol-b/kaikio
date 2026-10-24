@@ -52,7 +52,7 @@ export default function SharePage() {
       <p className="px-5 pt-2 text-[15px] text-muted">{t("your_link_sub")}</p>
 
       <div className="mx-5 mt-5 flex flex-col items-center gap-4 rounded-3xl bg-surface p-5">
-        <div className="aspect-square w-full max-w-[240px] overflow-hidden rounded-2xl bg-white">
+        <div className="aspect-square w-full max-w-[240px] overflow-hidden rounded-2xl bg-paper">
           {qr && <img src={qr} alt={t("qr_alt", { url: shortURL(url) })} className="h-full w-full" />}
         </div>
         <span className="text-lg break-all">{shortURL(url)}</span>
@@ -62,7 +62,7 @@ export default function SharePage() {
             <a
               href={qr}
               download={`kaikio-${master.slug}-qr.png`}
-              className={buttonCls("secondary", "md", "bg-white hover:bg-white/70")}
+              className={buttonCls("secondary", "md", "bg-paper hover:bg-paper/70")}
             >
               {t("download_qr")}
             </a>

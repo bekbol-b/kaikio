@@ -196,7 +196,7 @@ function TimeOffSection({ items }: { items: TimeOff[] }) {
               {a === b ? a : `${a} – ${b}`}
               {x.reason && <span className="text-muted"> · {x.reason}</span>}
             </span>
-            <IconButton icon="close" label={t("delete")} onClick={() => remove.mutate(x.id)} className="bg-white" />
+            <IconButton icon="close" label={t("delete")} onClick={() => remove.mutate(x.id)} className="bg-paper" />
           </div>
         );
       })}

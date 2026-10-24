@@ -58,7 +58,7 @@ export default function CalendarPage() {
               onClick={() => setDay(d)}
               className={cx(
                 "relative flex h-16 w-[52px] shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[14px] transition",
-                on ? "bg-ink text-white" : d < today ? "text-muted hover:bg-chip" : "bg-chip hover:bg-line",
+                on ? "bg-ink text-paper" : d < today ? "text-muted hover:bg-chip" : "bg-chip hover:bg-line",
               )}
             >
               <span className="text-xs">{d === today ? t("today_short") : fmtWeekdayShort(d)}</span>

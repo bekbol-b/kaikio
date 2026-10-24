@@ -102,7 +102,7 @@ export default function ProfileForm({ master }: { master: Master | null }) {
         />
       </Field>
       <Field label={t("slug")}>
-        <span className="flex h-12 items-center rounded-xl bg-chip transition focus-within:bg-white focus-within:ring-1 focus-within:ring-ink">
+        <span className="flex h-12 items-center rounded-xl bg-chip transition focus-within:bg-paper focus-within:ring-1 focus-within:ring-ink">
           <span className="pl-3.5 text-base text-muted">{shortURL(publicOrigin())}/</span>
           <input
             required

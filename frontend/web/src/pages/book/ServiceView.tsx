@@ -23,12 +23,12 @@ export default function ServiceView({
   return (
     <div className="mx-auto min-h-dvh max-w-md pb-32">
       <section className="flex flex-col gap-3 rounded-b-[28px] bg-accent px-5 pt-4 pb-7">
-        <IconButton icon="close" label={t("close")} onClick={onClose} className="bg-white/70 hover:bg-white" />
+        <IconButton icon="close" label={t("close")} onClick={onClose} className="bg-paper/70 hover:bg-paper" />
         <span className="pt-6 text-sm">{m.display_name}</span>
         <h1 className="display text-[40px] break-words">{s.name}</h1>
         <div className="flex gap-2 pt-1">
-          <span className="rounded-full bg-white px-3.5 py-2 text-sm font-medium">{fmtMoney(s.price)}</span>
-          <span className="rounded-full bg-white/60 px-3.5 py-2 text-sm">{fmtDuration(s.duration_min)}</span>
+          <span className="rounded-full bg-paper px-3.5 py-2 text-sm font-medium">{fmtMoney(s.price)}</span>
+          <span className="rounded-full bg-paper/60 px-3.5 py-2 text-sm">{fmtDuration(s.duration_min)}</span>
         </div>
       </section>
 

@@ -50,11 +50,11 @@ export default function BookingSheet({ booking: b, tz, onClose }: { booking: Boo
           </Link>
           {b.client_note && <p className="text-[15px] leading-relaxed text-body">«{b.client_note}»</p>}
           <div className="flex gap-1.5">
-            <a className={buttonCls("secondary", "md", "flex-1 bg-white hover:bg-white/70")} href={`tel:${b.client_phone}`}>
+            <a className={buttonCls("secondary", "md", "flex-1 bg-paper hover:bg-paper/70")} href={`tel:${b.client_phone}`}>
               {t("call")}
             </a>
             <a
-              className={buttonCls("secondary", "md", "flex-1 bg-white hover:bg-white/70")}
+              className={buttonCls("secondary", "md", "flex-1 bg-paper hover:bg-paper/70")}
               href={`https://wa.me/${waNumber(b.client_phone)}`}
               target="_blank"
               rel="noopener"

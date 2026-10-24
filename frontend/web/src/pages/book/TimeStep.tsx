@@ -182,7 +182,7 @@ function DayChip({
       aria-label={`${d.date}: ${off ? t("day_off") : t("day_load", { n: load })}`}
       className={cx(
         "flex h-[72px] w-[60px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[14px] transition disabled:cursor-default",
-        on ? "bg-ink text-white" : off ? "text-ghost" : "bg-chip hover:bg-line",
+        on ? "bg-ink text-paper" : off ? "text-ghost" : "bg-chip hover:bg-line",
       )}
     >
       <span className={cx("flex flex-col items-center gap-0.5", (off || full) && !on && "opacity-50")}>
@@ -196,7 +196,7 @@ function DayChip({
             return (
               <span
                 key={`o${x.start}`}
-                className={cx("absolute inset-x-0", on ? "bg-white/25" : "bg-white")}
+                className={cx("absolute inset-x-0", on ? "bg-paper/25" : "bg-paper")}
                 style={{ top: p.offset, height: p.size }}
               />
             );
@@ -245,14 +245,14 @@ function DayRibbon({ day: d, pick, duration }: { day: DaySlots; pick: Span | nul
           return (
             <span
               key={`b${x.start}`}
-              className="absolute inset-y-0 bg-[repeating-linear-gradient(135deg,#d6d6d2_0_4px,#e6e6e2_4px_8px)]"
+              className="absolute inset-y-0 bg-[repeating-linear-gradient(135deg,var(--color-hatch-a)_0_4px,var(--color-hatch-b)_4px_8px)]"
               style={{ left: p.offset, width: p.size }}
             />
           );
         })}
         {pick && (
           <span
-            className="absolute inset-y-0 rounded-md bg-accent ring-2 ring-white"
+            className="absolute inset-y-0 rounded-md bg-accent ring-2 ring-paper"
             style={{ left: place(pick, from, to).offset, width: place(pick, from, to).size }}
           />
         )}
@@ -266,7 +266,7 @@ function DayRibbon({ day: d, pick, duration }: { day: DaySlots; pick: Span | nul
       </div>
       <div className="flex gap-4 pt-1 text-xs text-muted">
         <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-sm bg-[repeating-linear-gradient(135deg,#d6d6d2_0_2px,#e6e6e2_2px_4px)]" />
+          <span className="h-2.5 w-2.5 rounded-sm bg-[repeating-linear-gradient(135deg,var(--color-hatch-a)_0_2px,var(--color-hatch-b)_2px_4px)]" />
           {t("legend_busy")}
         </span>
         <span className="flex items-center gap-1.5">

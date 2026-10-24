@@ -159,13 +159,13 @@ function NextCard({ booking: b, tz, now, onOpen }: { booking: Booking; tz: strin
       </button>
       <div className="flex gap-1.5">
         <a
-          className={buttonCls("secondary", "md", "h-[42px] flex-1 rounded-xl bg-white hover:bg-white/80")}
+          className={buttonCls("secondary", "md", "h-[42px] flex-1 rounded-xl bg-paper hover:bg-paper/80")}
           href={`tel:${b.client_phone}`}
         >
           {t("call")}
         </a>
         <a
-          className={buttonCls("secondary", "md", "h-[42px] flex-1 rounded-xl bg-white hover:bg-white/80")}
+          className={buttonCls("secondary", "md", "h-[42px] flex-1 rounded-xl bg-paper hover:bg-paper/80")}
           href={`https://wa.me/${waNumber(b.client_phone)}`}
           target="_blank"
           rel="noopener"

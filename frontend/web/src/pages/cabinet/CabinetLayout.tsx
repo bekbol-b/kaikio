@@ -59,7 +59,7 @@ export default function CabinetLayout() {
 function BottomNav() {
   const { t } = useTranslation();
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white">
+    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper">
       <div className="pb-safe mx-auto grid max-w-md grid-cols-5 pt-2">
         {TABS.map((tab) => (
           <NavLink
@@ -108,7 +108,7 @@ export function NewBookingButton({ date }: { date?: string }) {
         <button
           type="button"
           onClick={() => newBooking({ date })}
-          className="pointer-events-auto flex h-[52px] cursor-pointer items-center gap-2 rounded-full bg-ink px-5 text-[15px] text-white shadow-lg shadow-ink/10 hover:bg-black"
+          className="pointer-events-auto flex h-[52px] cursor-pointer items-center gap-2 rounded-full bg-ink px-5 text-[15px] text-paper shadow-lg shadow-ink/10 hover:opacity-90"
         >
           <Icon name="plus" size={16} strokeWidth={2} />
           {t("new_booking")}

@@ -10,6 +10,13 @@
     <!-- Onest ships cyrillic-ext, which has the Kyrgyz letters ң ө ү. -->
     <link href="https://fonts.googleapis.com/css2?family=Onest:wght@300;400;500&display=swap" rel="stylesheet" />
     <title>Kaikio</title>
+    <script>
+      // Apply the saved theme before first paint (see src/theme.ts).
+      try {
+        var t = localStorage.getItem("kaikio_theme");
+        if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

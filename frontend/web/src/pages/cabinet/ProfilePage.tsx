@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, type WorkingHours } from "../../api";
-import { Button, LangSwitch, PageTitle, RowLink } from "../../components/ui";
+import { Button, LangSwitch, PageTitle, RowLink, ThemeSwitch } from "../../components/ui";
 import ProfileForm from "../../components/ProfileForm";
 import { publicURL, shortURL } from "../../hosts";
 import { logout, useMaster } from "./CabinetLayout";
@@ -41,6 +41,10 @@ export default function ProfilePage() {
         <div className="flex min-h-14 items-center justify-between rounded-[14px] bg-surface px-4">
           <span className="text-[15px]">{t("app_language")}</span>
           <LangSwitch className="text-sm" />
+        </div>
+        <div className="flex min-h-14 items-center justify-between rounded-[14px] bg-surface px-4">
+          <span className="text-[15px]">{t("theme")}</span>
+          <ThemeSwitch />
         </div>
       </div>
 

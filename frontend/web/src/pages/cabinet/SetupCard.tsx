@@ -69,7 +69,7 @@ export default function SetupCard() {
               <span
                 className={cx(
                   "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs",
-                  s.done ? "bg-ink text-white" : i === nextIndex ? "bg-accent" : "bg-white text-muted",
+                  s.done ? "bg-ink text-paper" : i === nextIndex ? "bg-accent" : "bg-paper text-muted",
                 )}
               >
                 {s.done ? <Icon name="check" size={12} strokeWidth={3} /> : i + 1}

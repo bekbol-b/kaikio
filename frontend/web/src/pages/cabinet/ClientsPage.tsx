@@ -42,7 +42,7 @@ export default function ClientsPage() {
       <PageTitle over={t("people_count", { count: all.length })}>{t("tab_clients")}</PageTitle>
 
       <div className="px-5 pt-4">
-        <label className="flex h-12 items-center gap-2.5 rounded-xl bg-chip px-3.5 focus-within:bg-white focus-within:ring-1 focus-within:ring-ink">
+        <label className="flex h-12 items-center gap-2.5 rounded-xl bg-chip px-3.5 focus-within:bg-paper focus-within:ring-1 focus-within:ring-ink">
           <Icon name="search" size={16} className="text-muted" strokeWidth={2} />
           <input
             type="search"

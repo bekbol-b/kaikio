@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
@@ -9,6 +10,7 @@ import {
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { LANGS } from "../i18n";
+import { getTheme, setTheme, type ThemeChoice } from "../theme";
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
@@ -16,8 +18,8 @@ type Variant = "primary" | "dark" | "secondary" | "ghost" | "danger";
 type Size = "sm" | "md" | "lg";
 
 const variants: Record<Variant, string> = {
-  primary: "bg-accent text-ink font-medium hover:brightness-[0.97]",
-  dark: "bg-ink text-white hover:bg-black",
+  primary: "bg-accent text-ink font-medium hover:brightness-[0.97] disabled:bg-chip disabled:text-faint disabled:opacity-100",
+  dark: "bg-ink text-paper hover:opacity-90",
   secondary: "bg-chip text-ink hover:bg-line",
   ghost: "text-ink underline underline-offset-4 decoration-line hover:decoration-ink",
   danger: "bg-chip text-danger hover:bg-line",
@@ -54,7 +56,7 @@ export function Card({ children, className }: { children: ReactNode; className?:
 }
 
 const inputCls =
-  "w-full rounded-xl bg-chip px-3.5 text-base text-ink outline-none placeholder:text-faint transition focus:bg-white focus:ring-1 focus:ring-ink";
+  "w-full rounded-xl bg-chip px-3.5 text-base text-ink outline-none placeholder:text-faint transition focus:bg-paper focus:ring-1 focus:ring-ink";
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
@@ -88,7 +90,7 @@ export function PhoneInput({
   onChange: (v: string) => void;
 }) {
   return (
-    <span className="flex h-12 items-center rounded-xl bg-chip transition focus-within:bg-white focus-within:ring-1 focus-within:ring-ink">
+    <span className="flex h-12 items-center rounded-xl bg-chip transition focus-within:bg-paper focus-within:ring-1 focus-within:ring-ink">
       <span className="pl-3.5 pr-2 text-base text-muted">+996</span>
       <input
         type="tel"
@@ -142,7 +144,7 @@ export function Toggle({
           checked ? "bg-ink" : "bg-line",
         )}
       >
-        <span className={cx("absolute top-1 h-5 w-5 rounded-full bg-white transition-all", checked ? "left-6" : "left-1")} />
+        <span className={cx("absolute top-1 h-5 w-5 rounded-full bg-paper transition-all", checked ? "left-6" : "left-1")} />
       </span>
     </label>
   );
@@ -155,7 +157,7 @@ export function Chip({ active, children, className, ...props }: ButtonHTMLAttrib
       {...props}
       className={cx(
         "h-9 shrink-0 cursor-pointer whitespace-nowrap rounded-full px-3.5 text-sm transition",
-        active ? "bg-ink text-white" : "bg-chip text-ink hover:bg-line",
+        active ? "bg-ink text-paper" : "bg-chip text-ink hover:bg-line",
         className,
       )}
     >
@@ -199,10 +201,38 @@ export function LangSwitch({ className }: { className?: string }) {
           aria-pressed={i18n.language === l}
           className={cx(
             "h-8 min-w-9 cursor-pointer rounded-full px-2 text-[13px] uppercase transition",
-            i18n.language === l ? "bg-white text-ink" : "text-muted hover:text-ink",
+            i18n.language === l ? "bg-paper text-ink" : "text-muted hover:text-ink",
           )}
         >
           {l}
+        </button>
+      ))}
+    </span>
+  );
+}
+
+/** Auto / Light / Dark, same look as LangSwitch. */
+export function ThemeSwitch({ className }: { className?: string }) {
+  const { t } = useTranslation();
+  const [choice, setChoice] = useState<ThemeChoice>(getTheme);
+  const options: ThemeChoice[] = ["system", "light", "dark"];
+  return (
+    <span role="group" aria-label={t("theme")} className={cx("flex gap-0.5 rounded-full bg-chip p-[3px]", className)}>
+      {options.map((o) => (
+        <button
+          key={o}
+          type="button"
+          onClick={() => {
+            setTheme(o);
+            setChoice(o);
+          }}
+          aria-pressed={choice === o}
+          className={cx(
+            "h-8 cursor-pointer rounded-full px-3 text-[13px] transition",
+            choice === o ? "bg-paper text-ink" : "text-muted hover:text-ink",
+          )}
+        >
+          {t(`theme_${o}`)}
         </button>
       ))}
     </span>
@@ -309,7 +339,7 @@ export function PageTitle({ over, children, right }: { over?: ReactNode; childre
 /** A bar fixed to the bottom of the screen, inside the page column. */
 export function BottomBar({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className="fixed inset-x-0 bottom-0 z-20 bg-white/95 backdrop-blur">
+    <div className="fixed inset-x-0 bottom-0 z-20 bg-paper/95 backdrop-blur">
       <div className={cx("pb-safe mx-auto flex max-w-md flex-col gap-2 px-5 pt-3", className)}>{children}</div>
     </div>
   );
@@ -343,7 +373,7 @@ export function Sheet({
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center" role="dialog" aria-modal="true" aria-label={title}>
       <button type="button" aria-label={t("close")} className="absolute inset-0 cursor-default bg-ink/30" onClick={onClose} />
-      <div className="pb-safe relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white px-5 pt-5">
+      <div className="pb-safe relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-paper px-5 pt-5">
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="text-[22px] font-light tracking-tight">{title}</h2>
           <IconButton icon="close" label={t("close")} onClick={onClose} />
