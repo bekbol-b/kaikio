@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -70,7 +70,12 @@ export function ForgotPage() {
 export function ResetPage() {
   const { t } = useTranslation();
   const [params] = useSearchParams();
-  const token = params.get("token") ?? "";
+  // Read once, then drop it from the address bar so it doesn't stay in
+  // history or end up in a screenshot.
+  const [token] = useState(() => params.get("token") ?? "");
+  useEffect(() => {
+    if (params.has("token")) history.replaceState(history.state, "", "/reset");
+  }, [params]);
   const [password, setPassword] = useState("");
   const navigate = useNavigate();
   const qc = useQueryClient();

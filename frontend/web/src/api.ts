@@ -177,6 +177,12 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    // The session ended: expired, or the password or email was changed on
+    // another device. Back to sign-in instead of an error on every screen.
+    if (res.status === 401 && token && data.error === "token_invalid") {
+      setToken(null);
+      location.replace("/login");
+    }
     throw new ApiError(res.status, data.error ?? "internal", data.message ?? i18n.t("error_generic"));
   }
   return data as T;
