@@ -174,6 +174,7 @@ var reservedSlugs = map[string]bool{
 	"master": true, "masters": true, "help": true, "support": true, "about": true,
 	"terms": true, "privacy": true, "pricing": true, "blog": true, "kaikio": true,
 	"landing": true, "index": true, "favicon": true, "robots": true, "sitemap": true,
+	"services": true, "schedule": true, "profile": true, "sw": true, "manifest": true, "icon": true,
 }
 
 var phoneJunk = strings.NewReplacer(" ", "", "-", "", "(", "", ")", "", " ", "")

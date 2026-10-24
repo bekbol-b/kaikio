@@ -3,7 +3,9 @@
 Онлайн-запись к мастерам (барберы, бьюти-мастера). Монорепо:
 
 - `backend/` — Go API (JWT + bcrypt, PostgreSQL, миграции в `backend/migrations`)
-- `frontend/` — nginx со статикой: `landing/` (kaikio.com) и `app/` (app.kaikio.com), проксирует `/api/*` в бэкенд
+- `frontend/landing/` — статичный лендинг kaikio.com
+- `frontend/web/` — React + Vite + TypeScript: кабинет мастера (app.kaikio.com) и страница записи клиента (kaikio.com/<slug>)
+- `frontend/nginx.conf` — раздаёт лендинг и собранное приложение, проксирует `/api/*` в бэкенд
 - `docker-compose.yml` — db, app, frontend и cloudflared (туннель Cloudflare)
 
 ## Запуск
@@ -21,10 +23,17 @@ docker compose up -d --build
 
 ## Эндпоинты
 
-- `GET /health` — проверка живости
-- `POST /api/register` — `{"email":"...","password":"..."}` → `{"token": "...", "user": {...}}`
-- `POST /api/login` — `{"email":"...","password":"..."}` → `{"token": "...", "user": {...}}`
-- `GET /api/me` — `Authorization: Bearer <token>` → текущий пользователь
+Ошибки приходят как `{"error": "<код>", "message": "<текст>"}`, текст на языке из `?lang=`, `X-Lang` или `Accept-Language` (ky, ru, en).
+
+- `GET /health`
+- `POST /api/register`, `POST /api/login`, `GET /api/me`
+- Кабинет мастера (нужен `Authorization: Bearer <token>`):
+  `GET|PUT /api/master`, `GET|POST /api/master/services`, `PUT|DELETE /api/master/services/{id}`,
+  `GET /api/master/schedule`, `PUT /api/master/schedule/hours`, `POST /api/master/time-off`, `DELETE /api/master/time-off/{id}`,
+  `GET /api/master/bookings?from=YYYY-MM-DD&to=YYYY-MM-DD`, `PATCH /api/master/bookings/{id}`
+- Публичная запись:
+  `GET /api/public/masters/{slug}`, `GET /api/public/masters/{slug}/slots?service_id=&date=&days=`,
+  `POST /api/public/masters/{slug}/bookings`, `GET /api/public/bookings/{token}`, `POST /api/public/bookings/{token}/cancel`
 
 ## Локальная разработка бэкенда без Docker
 
@@ -32,3 +41,13 @@ docker compose up -d --build
 cd backend
 env $(cat ../.env | xargs) POSTGRES_HOST=localhost go run ./cmd/server
 ```
+
+## Фронтенд локально
+
+```bash
+cd frontend/web
+npm install
+npm run dev   # http://localhost:5173, /api проксируется на localhost:8080
+```
+
+Страница записи в dev-режиме открывается как `http://localhost:5173/<slug>`.
