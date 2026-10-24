@@ -3,7 +3,20 @@ import i18n from "./i18n";
 // Browsers often ship no Kyrgyz date names, so dates are built from parts
 // and our own word lists instead of relying on Intl for "ky".
 
-const KY_MONTHS = ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"];
+const KY_MONTHS = [
+  "январь",
+  "февраль",
+  "март",
+  "апрель",
+  "май",
+  "июнь",
+  "июль",
+  "август",
+  "сентябрь",
+  "октябрь",
+  "ноябрь",
+  "декабрь",
+];
 const KY_WEEKDAYS = ["дүйшөмбү", "шейшемби", "шаршемби", "бейшемби", "жума", "ишемби", "жекшемби"];
 const KY_WEEKDAYS_SHORT = ["Дш", "Шш", "Шр", "Бш", "Жм", "Иш", "Жк"];
 const INTL: Record<string, string> = { ru: "ru-RU", en: "en-GB" };
@@ -86,10 +99,49 @@ export function fmtWeekdayShort(date: string): string {
   return new Intl.DateTimeFormat(INTL[i18n.language] ?? "ru-RU", { timeZone: "UTC", weekday: "short" }).format(d);
 }
 
+/** ISO weekday of a YYYY-MM-DD date, 1 = Monday. */
+export const isoWeekday = (date: string) => ((calendar(date).getUTCDay() + 6) % 7) + 1;
+
+/** "HH:MM" from minutes since midnight. */
+export const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+
 export const dayOfMonth = (date: string) => Number(date.slice(8, 10));
 
-export function publicURL(slug: string): string {
-  const { hostname, protocol } = window.location;
-  const base = hostname.endsWith("kaikio.com") ? "https://kaikio.com" : `${protocol}//${hostname}:3000`;
-  return `${base}/${slug}`;
+/** Minutes from midnight of an instant in `tz`. */
+export function minuteOfDay(v: string | Date, tz: string): number {
+  const [h, m] = fmtTime(v, tz).split(":").map(Number);
+  return h * 60 + m;
 }
+
+/** "45 мин", "1 ч 15 мин" */
+export function fmtDuration(min: number): string {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  const H = i18n.t("hours_short");
+  const M = i18n.t("minutes");
+  if (!h) return `${m} ${M}`;
+  return m ? `${h} ${H} ${m} ${M}` : `${h} ${H}`;
+}
+
+/** "1 500 сом" with a thin no-break space between thousands. */
+export function fmtMoney(n: number, short = false): string {
+  const digits = String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
+  return `${digits}\u00a0${short ? i18n.t("currency_short") : i18n.t("currency")}`;
+}
+
+/** "сегодня", "завтра", or the date for a YYYY-MM-DD day relative to `today`. */
+export function fmtRelativeDay(date: string, today: string): string {
+  if (date === today) return i18n.t("today_lower");
+  if (date === addDays(today, 1)) return i18n.t("tomorrow_lower");
+  if (date === addDays(today, -1)) return i18n.t("yesterday_lower");
+  return fmtDayMonth(calendar(date), "UTC");
+}
+
+/** "+996 555 12 34 56" for display; anything else is shown as stored. */
+export function fmtPhone(p: string): string {
+  const m = /^\+996(\d{3})(\d{2})(\d{2})(\d{2})$/.exec(p);
+  return m ? `+996 ${m[1]} ${m[2]} ${m[3]} ${m[4]}` : p;
+}
+
+/** Digits only, for wa.me links. */
+export const waNumber = (p: string) => p.replace(/\D/g, "");

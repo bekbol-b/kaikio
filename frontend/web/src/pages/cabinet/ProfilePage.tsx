@@ -1,0 +1,59 @@
+import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { api, type WorkingHours } from "../../api";
+import { Button, LangSwitch, PageTitle, RowLink } from "../../components/ui";
+import ProfileForm from "../../components/ProfileForm";
+import { publicURL, shortURL } from "../../hosts";
+import { logout, useMaster } from "./CabinetLayout";
+
+/** "Mon–Sat 10:00–19:00" when every working day has the same hours. */
+function hoursSummary(hours: WorkingHours[], short: readonly string[]): string {
+  if (hours.length === 0) return "";
+  const days = [...new Set(hours.map((h) => h.weekday))].sort();
+  const sameHours = hours.every((h) => h.start === hours[0].start && h.end === hours[0].end) && hours.length === days.length;
+  const contiguous = days.every((d, i) => i === 0 || d === days[i - 1] + 1);
+  const range =
+    contiguous && days.length > 1
+      ? `${short[days[0] - 1]}–${short[days[days.length - 1] - 1]}`
+      : days.map((d) => short[d - 1]).join(", ");
+  return sameHours ? `${range} ${hours[0].start}–${hours[0].end}` : range;
+}
+
+export default function ProfilePage() {
+  const { t } = useTranslation();
+  const master = useMaster();
+  const schedule = useQuery({ queryKey: ["schedule"], queryFn: api.schedule });
+  const url = publicURL(master.slug);
+  const short = t("weekdays_short", { returnObjects: true }) as string[];
+
+  return (
+    <div className="pb-6">
+      <PageTitle over={master.display_name}>{t("tab_profile")}</PageTitle>
+
+      <div className="flex flex-col gap-2 px-5 pt-5">
+        <RowLink href={url} title={t("open_my_page")} sub={shortURL(url)} />
+        <RowLink to="/share" title={t("link_and_qr")} sub={t("link_and_qr_sub")} />
+        <RowLink
+          to="/schedule"
+          title={t("working_hours")}
+          sub={schedule.data ? hoursSummary(schedule.data.working_hours, short) || t("no_hours") : ""}
+        />
+        <div className="flex min-h-14 items-center justify-between rounded-[14px] bg-surface px-4">
+          <span className="text-[15px]">{t("app_language")}</span>
+          <LangSwitch className="text-sm" />
+        </div>
+      </div>
+
+      <section className="px-5 pt-8">
+        <h2 className="pb-4 text-[22px] font-light tracking-tight">{t("page_details")}</h2>
+        <ProfileForm key={master.id} master={master} />
+      </section>
+
+      <div className="flex justify-center px-5 pt-8">
+        <Button variant="ghost" onClick={logout}>
+          {t("logout")}
+        </Button>
+      </div>
+    </div>
+  );
+}

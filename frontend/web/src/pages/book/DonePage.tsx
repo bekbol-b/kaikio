@@ -1,0 +1,175 @@
+import type { ReactNode } from "react";
+import { Link, useParams } from "react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { api, ApiError, type ClientBooking } from "../../api";
+import { Button, ErrorText, Icon, LangSwitch, Spinner, buttonCls } from "../../components/ui";
+import { publicOrigin } from "../../hosts";
+import { fmtMoney, fmtRelativeDay, fmtTime, fmtWeekdayDate, waNumber, ymd } from "../../time";
+
+// The client's own booking, opened by the secret link they got after booking.
+export default function DonePage() {
+  const { token = "" } = useParams();
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const booking = useQuery({ queryKey: ["client-booking", token], queryFn: () => api.clientBooking(token) });
+  const cancel = useMutation({
+    mutationFn: () => api.cancelClientBooking(token),
+    onSuccess: (b) => qc.setQueryData(["client-booking", token], b),
+  });
+
+  const b = booking.data;
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-md flex-col pb-10">
+      <header className="flex items-center justify-between px-5 py-4">
+        <a href={publicOrigin()} className="text-[15px] font-medium">
+          kaikio
+        </a>
+        <LangSwitch />
+      </header>
+      {booking.isPending && <Spinner />}
+      {booking.error && (
+        <p className="display px-5 pt-16 text-[32px]">
+          {booking.error instanceof ApiError && booking.error.status === 404 ? t("booking_not_found") : booking.error.message}
+        </p>
+      )}
+      {b && (
+        <Booking b={b} onCancel={() => confirm(t("confirm_cancel_client")) && cancel.mutate()} cancelling={cancel.isPending} />
+      )}
+      <div className="px-5">
+        <ErrorText error={cancel.error} />
+      </div>
+    </div>
+  );
+}
+
+function Booking({ b, onCancel, cancelling }: { b: ClientBooking; onCancel: () => void; cancelling: boolean }) {
+  const { t } = useTranslation();
+  const tz = b.timezone;
+  const upcoming = b.status === "confirmed" && new Date(b.starts_at).getTime() > Date.now();
+  const cancelled = b.status === "cancelled_client" || b.status === "cancelled_master";
+  const when = `${fmtWeekdayDate(b.starts_at, tz)}, ${fmtTime(b.starts_at, tz)}`;
+  const day = fmtRelativeDay(ymd(new Date(b.starts_at), tz), ymd(new Date(), tz));
+
+  const title = cancelled ? t("booking_cancelled") : b.status === "confirmed" ? t("booked_title") : t(`status.${b.status}`);
+  const waText = t("wa_client_text", { service: b.service_name, when });
+
+  return (
+    <>
+      <section className="flex flex-col gap-3 px-5 pt-6">
+        <span
+          aria-hidden="true"
+          className={`flex h-14 w-14 items-center justify-center rounded-full ${cancelled ? "bg-chip text-muted" : "bg-accent"}`}
+        >
+          <Icon name={cancelled ? "close" : "check"} size={26} strokeWidth={2} />
+        </span>
+        <h1 className="display pt-2 text-[38px]">{title}</h1>
+        {upcoming && (
+          <p className="text-base text-body">{t("master_waits", { name: b.master_name, day, time: fmtTime(b.starts_at, tz) })}</p>
+        )}
+      </section>
+
+      <dl className="mx-5 mt-6 flex flex-col rounded-2xl bg-surface px-4">
+        <Row label={t("when")}>
+          <span className="first-letter:uppercase">{when}</span>
+        </Row>
+        <Row label={t("service")}>
+          {b.service_name} · {fmtMoney(b.price)}
+        </Row>
+        <Row label={t("master")}>{b.master_name}</Row>
+        {b.address && (
+          <Row label={t("address")}>
+            <a
+              className="underline decoration-line underline-offset-4"
+              href={`https://2gis.kg/bishkek/search/${encodeURIComponent(b.address)}`}
+              target="_blank"
+              rel="noopener"
+            >
+              {b.address}
+            </a>
+          </Row>
+        )}
+      </dl>
+
+      {upcoming && (
+        <div className="flex flex-col gap-2 px-5 pt-5">
+          <Button
+            size="lg"
+            variant="secondary"
+            onClick={() => downloadICS(b, t("ics_title", { service: b.service_name, master: b.master_name }))}
+          >
+            {t("add_to_calendar")}
+          </Button>
+          {b.master_phone && (
+            <a
+              className={buttonCls("secondary", "lg")}
+              href={`https://wa.me/${waNumber(b.master_phone)}?text=${encodeURIComponent(waText)}`}
+              target="_blank"
+              rel="noopener"
+            >
+              {t("write_whatsapp")}
+            </a>
+          )}
+          <p className="pt-2 text-center text-[13px] text-muted">{t("save_link_hint")}</p>
+        </div>
+      )}
+
+      <div className="mt-auto flex flex-col items-center gap-4 px-5 pt-10">
+        {upcoming && (
+          <Button variant="ghost" className="text-danger" disabled={cancelling} onClick={onCancel}>
+            {t("cancel_my_booking")}
+          </Button>
+        )}
+        <Link to={`/${b.master_slug}`} className={cancelled ? buttonCls("primary", "lg") : buttonCls("ghost")}>
+          {cancelled ? t("book_again") : t("to_master_page")}
+        </Link>
+      </div>
+    </>
+  );
+}
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex gap-4 border-b border-line py-3.5 last:border-b-0">
+      <dt className="w-20 shrink-0 text-[13px] leading-6 text-muted">{label}</dt>
+      <dd className="text-[15px] leading-6">{children}</dd>
+    </div>
+  );
+}
+
+const icsDate = (iso: string) =>
+  new Date(iso)
+    .toISOString()
+    .replace(/[-:]/g, "")
+    .replace(/\.\d{3}/, "");
+const icsText = (s: string) => s.replace(/[\;,]/g, (c) => "\\" + c).replace(/\n/g, "\\n");
+
+/** Saves the booking as an .ics file, which phones open in their calendar. */
+function downloadICS(b: ClientBooking, title: string) {
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Kaikio//Booking//RU",
+    "BEGIN:VEVENT",
+    `UID:${b.cancel_token}@kaikio.com`,
+    `DTSTAMP:${icsDate(new Date().toISOString())}`,
+    `DTSTART:${icsDate(b.starts_at)}`,
+    `DTEND:${icsDate(b.ends_at)}`,
+    `SUMMARY:${icsText(title)}`,
+    b.address && `LOCATION:${icsText(b.address)}`,
+    `URL:${location.href}`,
+    "BEGIN:VALARM",
+    "TRIGGER:-PT2H",
+    "ACTION:DISPLAY",
+    `DESCRIPTION:${icsText(title)}`,
+    "END:VALARM",
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].filter(Boolean);
+  const url = URL.createObjectURL(new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "kaikio.ics";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

@@ -57,7 +57,11 @@ func main() {
 	mux.Handle("POST /api/master/time-off", authed(master.CreateTimeOff))
 	mux.Handle("DELETE /api/master/time-off/{id}", authed(master.DeleteTimeOff))
 	mux.Handle("GET /api/master/bookings", authed(master.ListBookings))
+	mux.Handle("POST /api/master/bookings", authed(master.CreateBooking))
 	mux.Handle("PATCH /api/master/bookings/{id}", authed(master.UpdateBooking))
+	mux.Handle("GET /api/master/clients", authed(master.ListClients))
+	mux.Handle("GET /api/master/clients/{phone}", authed(master.GetClient))
+	mux.Handle("PUT /api/master/clients/{phone}/note", authed(master.PutClientNote))
 
 	// Public booking page
 	mux.HandleFunc("GET /api/public/masters/{slug}", public.GetMaster)

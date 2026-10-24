@@ -1,5 +1,67 @@
 @import "tailwindcss";
 
+/* Style "Г3, clean grotesque": light type, grey surfaces, no borders,
+   yellow only on the main button and on what is selected. */
+@theme {
+  --font-sans: "Onest", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --color-ink: #151515;
+  --color-body: #4f4f4f;
+  --color-muted: #6a6a6a;
+  --color-faint: #8a8a8a;
+  --color-ghost: #b5b5b5;
+  --color-surface: #f6f6f4;
+  --color-chip: #f3f3f1;
+  --color-line: #ececea;
+  --color-accent: #ffe14d;
+  --color-accent-soft: #ffe14d66;
+  --color-ok: #2e9e5b;
+  --color-danger: #c0392b;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
 body {
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  margin: 0;
+  background: #ffffff;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-weight: 400;
+}
+
+/* Headlines are big and thin. */
+.display {
+  font-weight: 300;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.pb-safe {
+  padding-bottom: max(14px, env(safe-area-inset-bottom));
+}
+
+/* Small grey link pill: Instagram, 2GIS, Call. */
+.pill {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 19px;
+  background: var(--color-chip);
+  font-size: 14px;
+  white-space: nowrap;
+}
+a.pill:hover {
+  background: var(--color-line);
 }

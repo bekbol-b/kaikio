@@ -18,6 +18,7 @@ export interface Master {
   bio: string;
   phone: string;
   address: string;
+  instagram: string;
   timezone: string;
   locale: Lang;
   slot_step_min: number;
@@ -28,7 +29,7 @@ export interface Master {
 
 export type MasterInput = Pick<
   Master,
-  "slug" | "display_name" | "bio" | "phone" | "address" | "locale" | "slot_step_min" | "is_published"
+  "slug" | "display_name" | "bio" | "phone" | "address" | "instagram" | "locale" | "slot_step_min" | "is_published"
 >;
 
 export interface Service {
@@ -77,7 +78,30 @@ export interface Booking {
   starts_at: string;
   ends_at: string;
   status: BookingStatus;
+  source: "online" | "manual";
   created_at: string;
+}
+
+export interface ManualBookingInput {
+  service_id: number;
+  starts_at: string; // "YYYY-MM-DDTHH:MM" in the master's timezone
+  client_name: string;
+  client_phone: string;
+  client_note: string;
+}
+
+/** One phone number from the master's bookings. */
+export interface Client {
+  phone: string;
+  name: string;
+  bookings: number;
+  visits: number;
+  no_shows: number;
+  spent: number;
+  first_at: string;
+  last_visit: string | null;
+  next_at: string | null;
+  note: string;
 }
 
 export interface PublicMaster {
@@ -86,6 +110,7 @@ export interface PublicMaster {
   bio: string;
   phone: string;
   address: string;
+  instagram: string;
   timezone: string;
   locale: Lang;
   services: Service[];
@@ -100,12 +125,17 @@ export interface ClientBooking extends Booking {
   cancel_token: string;
   master_name: string;
   master_slug: string;
+  master_phone: string;
   address: string;
   timezone: string;
 }
 
 export class ApiError extends Error {
-  constructor(public status: number, public code: string, message: string) {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+  ) {
     super(message);
   }
 }
@@ -147,8 +177,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 export const api = {
   register: (email: string, password: string, locale: string) =>
     request<{ token: string; user: User }>("POST", "/api/register", { email, password, locale }),
-  login: (email: string, password: string) =>
-    request<{ token: string; user: User }>("POST", "/api/login", { email, password }),
+  login: (email: string, password: string) => request<{ token: string; user: User }>("POST", "/api/login", { email, password }),
 
   master: () => request<Master>("GET", "/api/master"),
   saveMaster: (m: MasterInput) => request<Master>("PUT", "/api/master", m),
@@ -159,15 +188,20 @@ export const api = {
   deleteService: (id: number) => request<void>("DELETE", `/api/master/services/${id}`),
 
   schedule: () => request<Schedule>("GET", "/api/master/schedule"),
-  saveHours: (working_hours: WorkingHours[]) =>
-    request<Schedule>("PUT", "/api/master/schedule/hours", { working_hours }),
+  saveHours: (working_hours: WorkingHours[]) => request<Schedule>("PUT", "/api/master/schedule/hours", { working_hours }),
   addTimeOff: (starts_at: string, ends_at: string, reason: string) =>
     request<TimeOff>("POST", "/api/master/time-off", { starts_at, ends_at, reason }),
   deleteTimeOff: (id: number) => request<void>("DELETE", `/api/master/time-off/${id}`),
 
   bookings: (from: string, to: string) => request<Booking[]>("GET", `/api/master/bookings?from=${from}&to=${to}`),
-  setBookingStatus: (id: number, status: BookingStatus) =>
-    request<Booking>("PATCH", `/api/master/bookings/${id}`, { status }),
+  setBookingStatus: (id: number, status: BookingStatus) => request<Booking>("PATCH", `/api/master/bookings/${id}`, { status }),
+  createBooking: (b: ManualBookingInput) => request<Booking>("POST", "/api/master/bookings", b),
+
+  clients: () => request<Client[]>("GET", "/api/master/clients"),
+  client: (phone: string) =>
+    request<{ client: Client; bookings: Booking[] }>("GET", `/api/master/clients/${encodeURIComponent(phone)}`),
+  saveClientNote: (phone: string, note: string) =>
+    request<{ note: string }>("PUT", `/api/master/clients/${encodeURIComponent(phone)}/note`, { note }),
 
   publicMaster: (slug: string) => request<PublicMaster>("GET", `/api/public/masters/${encodeURIComponent(slug)}`),
   slots: (slug: string, serviceId: number, date: string, days: number) =>

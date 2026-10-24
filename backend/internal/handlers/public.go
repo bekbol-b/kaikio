@@ -31,6 +31,7 @@ type publicMaster struct {
 	Bio         string           `json:"bio"`
 	Phone       string           `json:"phone"`
 	Address     string           `json:"address"`
+	Instagram   string           `json:"instagram"`
 	Timezone    string           `json:"timezone"`
 	Locale      string           `json:"locale"`
 	Services    []models.Service `json:"services"`
@@ -75,7 +76,7 @@ func (h *PublicHandler) GetMaster(w http.ResponseWriter, r *http.Request) {
 	}
 	httpx.JSON(w, http.StatusOK, publicMaster{
 		Slug: m.Slug, DisplayName: m.DisplayName, Bio: m.Bio, Phone: m.Phone, Address: m.Address,
-		Timezone: m.Timezone, Locale: m.Locale, Services: services,
+		Instagram: m.Instagram, Timezone: m.Timezone, Locale: m.Locale, Services: services,
 	})
 }
 
@@ -165,6 +166,7 @@ type bookResponse struct {
 	MasterName  string `json:"master_name"`
 	MasterSlug  string `json:"master_slug"`
 	Address     string `json:"address"`
+	MasterPhone string `json:"master_phone"`
 	Timezone    string `json:"timezone"`
 }
 
@@ -239,7 +241,7 @@ func (h *PublicHandler) CreateBooking(w http.ResponseWriter, r *http.Request) {
 	}
 	httpx.JSON(w, http.StatusCreated, bookResponse{
 		Booking: *b, CancelToken: token, MasterName: m.DisplayName, MasterSlug: m.Slug,
-		Address: m.Address, Timezone: m.Timezone,
+		Address: m.Address, MasterPhone: m.Phone, Timezone: m.Timezone,
 	})
 }
 
@@ -247,13 +249,13 @@ func (h *PublicHandler) bookingByToken(w http.ResponseWriter, r *http.Request) (
 	token := r.PathValue("token")
 	row := h.DB.QueryRow(r.Context(), `SELECT b.id, b.service_id, b.service_name, b.price, b.duration_min,
 		b.client_name, b.client_phone, b.client_note, b.client_locale, b.starts_at, b.ends_at, b.status,
-		b.created_at, m.display_name, m.slug, m.address, m.timezone
+		b.source, b.created_at, m.display_name, m.slug, m.address, m.phone, m.timezone
 		FROM bookings b JOIN masters m ON m.id = b.master_id WHERE b.cancel_token = $1`, token)
 	var resp bookResponse
 	b := &resp.Booking
 	err := row.Scan(&b.ID, &b.ServiceID, &b.ServiceName, &b.Price, &b.DurationMin, &b.ClientName,
-		&b.ClientPhone, &b.ClientNote, &b.ClientLocale, &b.StartsAt, &b.EndsAt, &b.Status, &b.CreatedAt,
-		&resp.MasterName, &resp.MasterSlug, &resp.Address, &resp.Timezone)
+		&b.ClientPhone, &b.ClientNote, &b.ClientLocale, &b.StartsAt, &b.EndsAt, &b.Status, &b.Source, &b.CreatedAt,
+		&resp.MasterName, &resp.MasterSlug, &resp.Address, &resp.MasterPhone, &resp.Timezone)
 	if errors.Is(err, pgx.ErrNoRows) {
 		httpx.Error(w, r, http.StatusNotFound, "booking_not_found")
 		return nil, false

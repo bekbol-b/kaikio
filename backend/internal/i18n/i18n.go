@@ -210,4 +210,24 @@ var messages = map[string]map[string]string{
 		"ru": "Эту запись уже нельзя отменить",
 		"en": "This booking can't be cancelled",
 	},
+	"instagram_invalid": {
+		"ky": "Instagram атын туура жазыңыз",
+		"ru": "Проверьте имя в Instagram",
+		"en": "Check the Instagram username",
+	},
+	"client_not_found": {
+		"ky": "Кардар табылган жок",
+		"ru": "Клиент не найден",
+		"en": "Client not found",
+	},
+	"booking_time_invalid": {
+		"ky": "Убакытты туура тандаңыз",
+		"ru": "Укажите корректное время",
+		"en": "Pick a valid time",
+	},
+	"service_required": {
+		"ky": "Кызматты тандаңыз",
+		"ru": "Выберите услугу",
+		"en": "Choose a service",
+	},
 }

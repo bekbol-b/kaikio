@@ -16,6 +16,7 @@ type Master struct {
 	BookingHorizonDays int       `json:"booking_horizon_days"`
 	MinNoticeMin       int       `json:"min_notice_min"`
 	IsPublished        bool      `json:"is_published"`
+	Instagram          string    `json:"instagram"`
 	CreatedAt          time.Time `json:"created_at"`
 	UpdatedAt          time.Time `json:"updated_at"`
 }
@@ -58,6 +59,7 @@ type Booking struct {
 	StartsAt     time.Time `json:"starts_at"`
 	EndsAt       time.Time `json:"ends_at"`
 	Status       string    `json:"status"`
+	Source       string    `json:"source"` // "online" or "manual"
 	CreatedAt    time.Time `json:"created_at"`
 }
 
@@ -67,4 +69,7 @@ const (
 	StatusCancelledMaster = "cancelled_master"
 	StatusCompleted       = "completed"
 	StatusNoShow          = "no_show"
+
+	SourceOnline = "online"
+	SourceManual = "manual"
 )

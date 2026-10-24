@@ -18,13 +18,13 @@ import (
 )
 
 const masterCols = `id, user_id, slug, display_name, bio, phone, address, timezone, locale,
-	slot_step_min, booking_horizon_days, min_notice_min, is_published, created_at, updated_at`
+	slot_step_min, booking_horizon_days, min_notice_min, is_published, instagram, created_at, updated_at`
 
 func scanMaster(row pgx.Row) (*models.Master, error) {
 	var m models.Master
 	err := row.Scan(&m.ID, &m.UserID, &m.Slug, &m.DisplayName, &m.Bio, &m.Phone, &m.Address,
 		&m.Timezone, &m.Locale, &m.SlotStepMin, &m.BookingHorizonDays, &m.MinNoticeMin,
-		&m.IsPublished, &m.CreatedAt, &m.UpdatedAt)
+		&m.IsPublished, &m.Instagram, &m.CreatedAt, &m.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -139,12 +139,12 @@ func slotsInput(m *models.Master, hours []schedule.Interval, busy []schedule.Bus
 }
 
 const bookingCols = `id, service_id, service_name, price, duration_min, client_name, client_phone,
-	client_note, client_locale, starts_at, ends_at, status, created_at`
+	client_note, client_locale, starts_at, ends_at, status, source, created_at`
 
 func scanBooking(row pgx.Row) (*models.Booking, error) {
 	var b models.Booking
 	if err := row.Scan(&b.ID, &b.ServiceID, &b.ServiceName, &b.Price, &b.DurationMin, &b.ClientName,
-		&b.ClientPhone, &b.ClientNote, &b.ClientLocale, &b.StartsAt, &b.EndsAt, &b.Status, &b.CreatedAt); err != nil {
+		&b.ClientPhone, &b.ClientNote, &b.ClientLocale, &b.StartsAt, &b.EndsAt, &b.Status, &b.Source, &b.CreatedAt); err != nil {
 		return nil, err
 	}
 	return &b, nil
@@ -175,14 +175,43 @@ var reservedSlugs = map[string]bool{
 	"terms": true, "privacy": true, "pricing": true, "blog": true, "kaikio": true,
 	"landing": true, "index": true, "favicon": true, "robots": true, "sitemap": true,
 	"services": true, "schedule": true, "profile": true, "sw": true, "manifest": true, "icon": true,
+	"pro": true, "business": true, "my": true, "me": true, "account": true, "clients": true, "today": true,
+	"calendar": true, "share": true, "setup": true, "staging": true, "new": true,
 }
 
 var phoneJunk = strings.NewReplacer(" ", "", "-", "", "(", "", ")", "", " ", "")
 var phoneRe = regexp.MustCompile(`^\+?[0-9]{9,15}$`)
 
+// normalizePhone strips formatting and brings Kyrgyz numbers to one form,
+// +996XXXXXXXXX, so one client is one phone in the master's client base.
 func normalizePhone(p string) (string, bool) {
 	p = phoneJunk.Replace(strings.TrimSpace(p))
+	digits := strings.TrimPrefix(p, "+")
+	switch {
+	case len(digits) == 9 && !strings.HasPrefix(p, "+") && digits[0] != '0':
+		p = "+996" + digits
+	case len(digits) == 10 && digits[0] == '0':
+		p = "+996" + digits[1:]
+	case len(digits) == 12 && strings.HasPrefix(digits, "996"):
+		p = "+" + digits
+	}
 	return p, phoneRe.MatchString(p)
+}
+
+var instagramRe = regexp.MustCompile(`^[A-Za-z0-9._]{1,30}$`)
+
+// normalizeInstagram accepts "@name", "name" or a profile URL and returns the bare username.
+func normalizeInstagram(s string) (string, bool) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return "", true
+	}
+	for _, prefix := range []string{"https://", "http://", "www.", "instagram.com/"} {
+		s = strings.TrimPrefix(s, prefix)
+	}
+	s = strings.TrimPrefix(s, "@")
+	s = strings.TrimSuffix(strings.SplitN(s, "?", 2)[0], "/")
+	return s, instagramRe.MatchString(s)
 }
 
 func newToken() string {
