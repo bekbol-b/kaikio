@@ -12,24 +12,18 @@ export interface DayInfo {
 
 /** What a calendar date looks like for the master, in their timezone. */
 export function dayInfo(schedule: Schedule, date: string, tz: string): DayInfo {
-  const hours = cycleWorks(schedule.cycle, date)
-    ? schedule.working_hours.filter((h) => h.weekday === isoWeekday(date))
-    : [];
+  const hours = cycleWorks(schedule.cycle, date) ? schedule.working_hours.filter((h) => h.weekday === isoWeekday(date)) : [];
   for (const off of schedule.time_off) {
     const first = ymd(new Date(off.starts_at), tz);
     const last = ymd(new Date(new Date(off.ends_at).getTime() - 1), tz);
     if (date < first || date > last) continue;
-    const whole =
-      (first < date || minuteOfDay(off.starts_at, tz) === 0) &&
-      ymd(new Date(off.ends_at), tz) > date;
+    const whole = (first < date || minuteOfDay(off.starts_at, tz) === 0) && ymd(new Date(off.ends_at), tz) > date;
     return { kind: whole ? "closed" : "part", hours, timeOff: off };
   }
   return { kind: hours.length ? "work" : "off", hours };
 }
 
-export const fmtHours = (hours: WorkingHours[]) =>
-  hours.map((h) => `${h.start}–${h.end}`).join(", ");
+export const fmtHours = (hours: WorkingHours[]) => hours.map((h) => `${h.start}–${h.end}`).join(", ");
 
 /** "14:00–16:00" for time off within one day. */
-export const fmtSpan = (off: TimeOff, tz: string) =>
-  `${fmtTime(off.starts_at, tz)}–${fmtTime(off.ends_at, tz)}`;
+export const fmtSpan = (off: TimeOff, tz: string) => `${fmtTime(off.starts_at, tz)}–${fmtTime(off.ends_at, tz)}`;

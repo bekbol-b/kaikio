@@ -2,14 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api } from "../../api";
-import {
-  Button,
-  Chip,
-  ErrorText,
-  Field,
-  Input,
-  Sheet,
-} from "../../components/ui";
+import { Button, Chip, ErrorText, Field, Input, Sheet } from "../../components/ui";
 import { addDays } from "../../time";
 
 const REASONS = ["reason_vacation", "reason_sick", "reason_personal"] as const;
@@ -39,14 +32,12 @@ export default function DayOffSheet({
   // The date inputs are empty while being edited; count only a real range.
   let affected = 0;
   if (/^\d{4}-\d{2}-\d{2}$/.test(from) && /^\d{4}-\d{2}-\d{2}$/.test(last)) {
-    for (let d = from, i = 0; d <= last && i < 366; d = addDays(d, 1), i++)
-      affected += bookingsOn(d);
+    for (let d = from, i = 0; d <= last && i < 366; d = addDays(d, 1), i++) affected += bookingsOn(d);
   }
 
   const add = useMutation({
     // Whole days in the master's timezone: [from 00:00, day after "to" 00:00).
-    mutationFn: () =>
-      api.addTimeOff(`${from}T00:00`, `${addDays(last, 1)}T00:00`, reason),
+    mutationFn: () => api.addTimeOff(`${from}T00:00`, `${addDays(last, 1)}T00:00`, reason),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["schedule"] });
       qc.invalidateQueries({ queryKey: ["slots"] });
@@ -64,29 +55,14 @@ export default function DayOffSheet({
       <form onSubmit={onSubmit} className="flex flex-col gap-4 pb-5">
         <div className="grid grid-cols-2 gap-3">
           <Field label={t("from")}>
-            <Input
-              type="date"
-              required
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
-            />
+            <Input type="date" required value={from} onChange={(e) => setFrom(e.target.value)} />
           </Field>
           <Field label={t("to")}>
-            <Input
-              type="date"
-              required
-              min={from}
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-            />
+            <Input type="date" required min={from} value={to} onChange={(e) => setTo(e.target.value)} />
           </Field>
         </div>
         {/* Not a Field: a <label> around the chips would make a tap anywhere press the first one. */}
-        <div
-          role="group"
-          aria-labelledby="day-off-reason"
-          className="flex flex-col gap-1.5"
-        >
+        <div role="group" aria-labelledby="day-off-reason" className="flex flex-col gap-1.5">
           <span id="day-off-reason" className="text-[13px] text-muted">
             {t("reason")}
           </span>
