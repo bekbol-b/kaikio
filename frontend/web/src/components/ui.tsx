@@ -12,6 +12,7 @@ import {
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { LANGS, chooseLang } from "../i18n";
+import type { Lang } from "../api";
 import { effectiveTheme, setTheme, toggleTheme } from "../theme";
 import { Bird } from "./Logo";
 
@@ -215,6 +216,47 @@ export function LangSwitch({ className }: { className?: string }) {
         </button>
       ))}
     </span>
+  );
+}
+
+/**
+ * Which language of the master's texts the form edits (#12): the main one
+ * first, then the translations, a dot on those that have text.
+ */
+export function TextLangTabs({
+  main,
+  value,
+  onChange,
+  filled,
+}: {
+  main: Lang;
+  value: Lang;
+  onChange: (l: Lang) => void;
+  filled: (l: Lang) => boolean;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-col gap-2">
+      <span role="group" aria-label={t("tr_langs")} className="flex gap-0.5 self-start rounded-full bg-chip p-[3px]">
+        {[main, ...LANGS.filter((l) => l !== main)].map((l) => (
+          <button
+            key={l}
+            type="button"
+            onClick={() => onChange(l)}
+            aria-pressed={value === l}
+            className={cx(
+              "flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[13px] transition",
+              value === l ? "bg-paper text-ink" : "text-muted hover:text-ink",
+            )}
+          >
+            <span className="uppercase">{l}</span>
+            {l === main && <span>· {t("tr_main")}</span>}
+            {l !== main && filled(l) && <span aria-label={t("tr_filled")} className="h-1.5 w-1.5 rounded-full bg-ok" />}
+          </button>
+        ))}
+      </span>
+      {value !== main && <span className="text-[13px] text-muted">{t("tr_hint", { lang: value.toUpperCase() })}</span>}
+    </div>
   );
 }
 

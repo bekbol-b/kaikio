@@ -245,6 +245,11 @@ var messages = map[string]map[string]string{
 		"ru": "Время на вход истекло, попробуйте войти ещё раз",
 		"en": "The sign-in has expired, please try again",
 	},
+	"translation_invalid": {
+		"ky": "Котормо туура эмес: тил ky, ru же en болушу керек, тексттер негизгидей узундукта",
+		"ru": "Перевод не подходит: язык ky, ru или en, длина текстов как у основных",
+		"en": "The translation is invalid: language must be ky, ru or en, texts as long as the main ones at most",
+	},
 	"details_invalid": {
 		"ky": "Сүрөттөмөнүн бөлүгү өтө узун же туура эмес: ар бири 500 белгиге чейин",
 		"ru": "Блок описания слишком длинный или неизвестный: до 500 символов в каждом",

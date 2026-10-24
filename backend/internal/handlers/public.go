@@ -34,15 +34,17 @@ type publicMaster struct {
 	DisplayName string            `json:"display_name"`
 	Bio         string            `json:"bio"`
 	About       map[string]string `json:"about"`
-	Phone       string            `json:"phone"`
-	Address     string            `json:"address"`
-	Instagram   string            `json:"instagram"`
-	Timezone    string            `json:"timezone"`
-	Locale      string            `json:"locale"`
-	Services    []models.Service  `json:"services"`
-	Photos      []Photo           `json:"photos"`
-	Rating      RatingSummary     `json:"rating"`
-	Reviews     []Review          `json:"reviews"` // the newest few; the rest via /reviews
+	// The page shows a translation in the client's language when there is one.
+	Translations map[string]models.MasterText `json:"translations"`
+	Phone        string                       `json:"phone"`
+	Address      string                       `json:"address"`
+	Instagram    string                       `json:"instagram"`
+	Timezone     string                       `json:"timezone"`
+	Locale       string                       `json:"locale"`
+	Services     []models.Service             `json:"services"`
+	Photos       []Photo                      `json:"photos"`
+	Rating       RatingSummary                `json:"rating"`
+	Reviews      []Review                     `json:"reviews"` // the newest few; the rest via /reviews
 }
 
 func (h *PublicHandler) master(w http.ResponseWriter, r *http.Request) *models.Master {
@@ -101,7 +103,7 @@ func (h *PublicHandler) GetMaster(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.JSON(w, http.StatusOK, publicMaster{
-		Slug: m.Slug, DisplayName: m.DisplayName, Bio: m.Bio, About: m.About, Phone: m.Phone, Address: m.Address,
+		Slug: m.Slug, DisplayName: m.DisplayName, Bio: m.Bio, About: m.About, Translations: m.Translations, Phone: m.Phone, Address: m.Address,
 		Instagram: m.Instagram, Timezone: m.Timezone, Locale: m.Locale, Services: services, Photos: photos,
 		Rating: rating, Reviews: reviews,
 	})

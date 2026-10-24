@@ -12,19 +12,22 @@ import {
   Sheet,
   Spinner,
   Textarea,
+  TextLangTabs,
   Toggle,
   cx,
   EmptyState,
 } from "../../components/ui";
 import { fmtDuration, fmtMoney } from "../../time";
 import { MAX_BLOCK, SERVICE_BLOCKS, hasBlocks, type Blocks, type ServiceBlock } from "../../blocks";
-import type { Lang } from "../../api";
+import type { Lang, ServiceText } from "../../api";
+import { hasText } from "../../translations";
 import { SERVICE_TEMPLATES, TEMPLATE_KINDS, type TemplateKind } from "./serviceTemplates";
 
 const empty: ServiceInput = {
   name: "",
   description: "",
   details: {},
+  translations: {},
   price: 0,
   duration_min: 60,
   is_active: true,
@@ -85,8 +88,14 @@ export default function ServicesPage() {
 function ServiceSheet({ service, nextOrder, onClose }: { service: Service | null; nextOrder: number; onClose: () => void }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
+  const main = useQuery({ queryKey: ["master"], queryFn: api.master }).data?.locale ?? "ru";
   const [form, setForm] = useState<ServiceInput>(service ? { ...service } : { ...empty, sort_order: nextOrder });
   const set = <K extends keyof ServiceInput>(k: K, v: ServiceInput[K]) => setForm((f) => ({ ...f, [k]: v }));
+  // The texts in another language (#12): only name, description and blocks.
+  const [picked, setLang] = useState<Lang | null>(null);
+  const lang = picked ?? main;
+  const tr = lang === main ? null : (form.translations?.[lang] ?? {});
+  const setTr = (patch: ServiceText) => set("translations", { ...form.translations, [lang]: { ...tr, ...patch } });
   const done = () => {
     qc.invalidateQueries({ queryKey: ["services"] });
     qc.invalidateQueries({ queryKey: ["public-master"] });
@@ -107,39 +116,67 @@ function ServiceSheet({ service, nextOrder, onClose }: { service: Service | null
   return (
     <Sheet open onClose={onClose} title={service ? service.name : t("new_service")}>
       <form onSubmit={onSubmit} className="flex flex-col gap-4 pb-4">
-        <Field label={t("service_name")}>
-          <Input required maxLength={100} value={form.name} onChange={(e) => set("name", e.target.value)} />
-        </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label={t("price")}>
-            <Input
-              type="number"
-              inputMode="numeric"
-              min={0}
-              step={1}
-              required
-              value={form.price}
-              onChange={(e) => set("price", Number(e.target.value))}
-            />
-          </Field>
-          <Field label={t("duration")}>
-            <Input
-              type="number"
-              inputMode="numeric"
-              min={5}
-              max={720}
-              step={5}
-              required
-              value={form.duration_min}
-              onChange={(e) => set("duration_min", Number(e.target.value))}
-            />
-          </Field>
-        </div>
-        <Field label={t("description")} hint={t("description_hint")}>
-          <Textarea rows={2} maxLength={500} value={form.description} onChange={(e) => set("description", e.target.value)} />
-        </Field>
-        <DetailsEditor value={form.details ?? {}} onChange={(d) => set("details", d)} />
-        <Toggle label={t("active")} hint={t("active_hint")} checked={form.is_active} onChange={(v) => set("is_active", v)} />
+        <TextLangTabs main={main} value={lang} onChange={setLang} filled={(l) => hasText(form.translations?.[l])} />
+        {tr ? (
+          <>
+            <Field label={t("service_name")}>
+              <Input
+                maxLength={100}
+                placeholder={form.name}
+                value={tr.name ?? ""}
+                onChange={(e) => setTr({ name: e.target.value })}
+              />
+            </Field>
+            {form.description.trim() && (
+              <Field label={t("description")}>
+                <Textarea
+                  rows={2}
+                  maxLength={500}
+                  placeholder={form.description}
+                  value={tr.description ?? ""}
+                  onChange={(e) => setTr({ description: e.target.value })}
+                />
+              </Field>
+            )}
+            <DetailsEditor main={form.details ?? {}} value={tr.details ?? {}} onChange={(d) => setTr({ details: d })} />
+          </>
+        ) : (
+          <>
+            <Field label={t("service_name")}>
+              <Input required maxLength={100} value={form.name} onChange={(e) => set("name", e.target.value)} />
+            </Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label={t("price")}>
+                <Input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  step={1}
+                  required
+                  value={form.price}
+                  onChange={(e) => set("price", Number(e.target.value))}
+                />
+              </Field>
+              <Field label={t("duration")}>
+                <Input
+                  type="number"
+                  inputMode="numeric"
+                  min={5}
+                  max={720}
+                  step={5}
+                  required
+                  value={form.duration_min}
+                  onChange={(e) => set("duration_min", Number(e.target.value))}
+                />
+              </Field>
+            </div>
+            <Field label={t("description")} hint={t("description_hint")}>
+              <Textarea rows={2} maxLength={500} value={form.description} onChange={(e) => set("description", e.target.value)} />
+            </Field>
+            <DetailsEditor value={form.details ?? {}} onChange={(d) => set("details", d)} />
+            <Toggle label={t("active")} hint={t("active_hint")} checked={form.is_active} onChange={(v) => set("is_active", v)} />
+          </>
+        )}
         <ErrorText error={save.error ?? remove.error} />
         <Button type="submit" size="lg" disabled={save.isPending}>
           {service ? t("save") : t("add_service")}
@@ -160,9 +197,32 @@ function ServiceSheet({ service, nextOrder, onClose }: { service: Service | null
 }
 
 /** "What's included", "How long it lasts"…: optional blocks, each its own section on the service page. */
-function DetailsEditor({ value, onChange }: { value: Blocks<ServiceBlock>; onChange: (v: Blocks<ServiceBlock>) => void }) {
+function DetailsEditor({
+  value,
+  onChange,
+  main,
+}: {
+  value: Blocks<ServiceBlock>;
+  onChange: (v: Blocks<ServiceBlock>) => void;
+  /** Set when translating: only the blocks written in the main language, no templates. */
+  main?: Blocks<ServiceBlock>;
+}) {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(() => hasBlocks(value));
+
+  if (main) {
+    return SERVICE_BLOCKS.filter((k) => main[k]?.trim()).map((k) => (
+      <Field key={k} label={t(`block.${k}`)}>
+        <Textarea
+          rows={2}
+          maxLength={MAX_BLOCK}
+          placeholder={main[k]}
+          value={value[k] ?? ""}
+          onChange={(e) => onChange({ ...value, [k]: e.target.value })}
+        />
+      </Field>
+    ));
+  }
 
   const applyTemplate = (kind: TemplateKind) => {
     if (hasBlocks(value) && !confirm(t("details_replace_confirm"))) return;

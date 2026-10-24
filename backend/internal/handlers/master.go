@@ -56,13 +56,15 @@ type profileRequest struct {
 	DisplayName string `json:"display_name"`
 	Bio         string `json:"bio"`
 	// About is left as it is when the request has none.
-	About       map[string]string `json:"about"`
-	Phone       string            `json:"phone"`
-	Address     string            `json:"address"`
-	Instagram   string            `json:"instagram"`
-	Locale      string            `json:"locale"`
-	SlotStepMin int               `json:"slot_step_min"`
-	IsPublished *bool             `json:"is_published"`
+	About map[string]string `json:"about"`
+	// Translations are left as they are when the request has none.
+	Translations map[string]models.MasterText `json:"translations"`
+	Phone        string                       `json:"phone"`
+	Address      string                       `json:"address"`
+	Instagram    string                       `json:"instagram"`
+	Locale       string                       `json:"locale"`
+	SlotStepMin  int                          `json:"slot_step_min"`
+	IsPublished  *bool                        `json:"is_published"`
 }
 
 var allowedSteps = map[int]bool{5: true, 10: true, 15: true, 20: true, 30: true, 60: true}
@@ -124,6 +126,14 @@ func (h *MasterHandler) PutProfile(w http.ResponseWriter, r *http.Request) {
 		}
 		req.About = about
 	}
+	if req.Translations != nil {
+		texts, ok := cleanMasterTexts(req.Translations)
+		if !ok {
+			httpx.Error(w, r, http.StatusBadRequest, "translation_invalid")
+			return
+		}
+		req.Translations = texts
+	}
 	published := true
 	if req.IsPublished != nil {
 		published = *req.IsPublished
@@ -140,11 +150,12 @@ func (h *MasterHandler) PutProfile(w http.ResponseWriter, r *http.Request) {
 	var inserted bool
 	var id int64
 	err = tx.QueryRow(ctx, `
-		INSERT INTO masters (user_id, slug, display_name, bio, phone, address, locale, slot_step_min, is_published, instagram, about)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, COALESCE($11::jsonb, '{}'))
+		INSERT INTO masters (user_id, slug, display_name, bio, phone, address, locale, slot_step_min, is_published, instagram,
+			about, translations)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, COALESCE($11::jsonb, '{}'), COALESCE($12::jsonb, '{}'))
 		ON CONFLICT (user_id) DO UPDATE SET
 			slug = EXCLUDED.slug, display_name = EXCLUDED.display_name, bio = EXCLUDED.bio,
-			about = COALESCE($11::jsonb, masters.about),
+			about = COALESCE($11::jsonb, masters.about), translations = COALESCE($12::jsonb, masters.translations),
 			phone = EXCLUDED.phone, address = EXCLUDED.address, locale = EXCLUDED.locale,
 			instagram = EXCLUDED.instagram,
 			slot_step_min = EXCLUDED.slot_step_min, is_published = EXCLUDED.is_published,
@@ -152,6 +163,7 @@ func (h *MasterHandler) PutProfile(w http.ResponseWriter, r *http.Request) {
 		RETURNING id, (xmax = 0)`,
 		middleware.UserID(r), req.Slug, req.DisplayName, strings.TrimSpace(req.Bio), req.Phone,
 		strings.TrimSpace(req.Address), req.Locale, req.SlotStepMin, published, req.Instagram, jsonOrNull(req.About),
+		jsonOrNull(req.Translations),
 	).Scan(&id, &inserted)
 	if pgCode(err) == pgUniqueViolation {
 		httpx.Error(w, r, http.StatusConflict, "slug_taken")
@@ -191,11 +203,13 @@ type serviceRequest struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	// Details is left as it is when the request has none.
-	Details     map[string]string `json:"details"`
-	Price       int               `json:"price"`
-	DurationMin int               `json:"duration_min"`
-	IsActive    *bool             `json:"is_active"`
-	SortOrder   int               `json:"sort_order"`
+	Details map[string]string `json:"details"`
+	// Translations are left as they are when the request has none.
+	Translations map[string]models.ServiceText `json:"translations"`
+	Price        int                           `json:"price"`
+	DurationMin  int                           `json:"duration_min"`
+	IsActive     *bool                         `json:"is_active"`
+	SortOrder    int                           `json:"sort_order"`
 }
 
 func (req *serviceRequest) validate(w http.ResponseWriter, r *http.Request) bool {
@@ -208,6 +222,14 @@ func (req *serviceRequest) validate(w http.ResponseWriter, r *http.Request) bool
 			return false
 		}
 		req.Details = details
+	}
+	if req.Translations != nil {
+		texts, ok := cleanServiceTexts(req.Translations)
+		if !ok {
+			httpx.Error(w, r, http.StatusBadRequest, "translation_invalid")
+			return false
+		}
+		req.Translations = texts
 	}
 	switch {
 	case req.Name == "":
@@ -250,9 +272,10 @@ func (h *MasterHandler) CreateService(w http.ResponseWriter, r *http.Request) {
 	}
 	active := req.IsActive == nil || *req.IsActive
 	s, err := scanService(h.DB.QueryRow(r.Context(), `
-		INSERT INTO services (master_id, name, description, price, duration_min, is_active, sort_order, details)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, COALESCE($8::jsonb, '{}')) RETURNING `+serviceCols,
-		m.ID, req.Name, req.Description, req.Price, req.DurationMin, active, req.SortOrder, jsonOrNull(req.Details)))
+		INSERT INTO services (master_id, name, description, price, duration_min, is_active, sort_order, details, translations)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, COALESCE($8::jsonb, '{}'), COALESCE($9::jsonb, '{}')) RETURNING `+serviceCols,
+		m.ID, req.Name, req.Description, req.Price, req.DurationMin, active, req.SortOrder, jsonOrNull(req.Details),
+		jsonOrNull(req.Translations)))
 	if err != nil {
 		httpx.Error(w, r, http.StatusInternalServerError, "internal")
 		return
@@ -281,9 +304,11 @@ func (h *MasterHandler) UpdateService(w http.ResponseWriter, r *http.Request) {
 	active := req.IsActive == nil || *req.IsActive
 	s, err := scanService(h.DB.QueryRow(r.Context(), `
 		UPDATE services SET name = $3, description = $4, price = $5, duration_min = $6,
-			is_active = $7, sort_order = $8, details = COALESCE($9::jsonb, details), updated_at = now()
+			is_active = $7, sort_order = $8, details = COALESCE($9::jsonb, details),
+			translations = COALESCE($10::jsonb, translations), updated_at = now()
 		WHERE id = $1 AND master_id = $2 RETURNING `+serviceCols,
-		id, m.ID, req.Name, req.Description, req.Price, req.DurationMin, active, req.SortOrder, jsonOrNull(req.Details)))
+		id, m.ID, req.Name, req.Description, req.Price, req.DurationMin, active, req.SortOrder, jsonOrNull(req.Details),
+		jsonOrNull(req.Translations)))
 	if errors.Is(err, pgx.ErrNoRows) {
 		httpx.Error(w, r, http.StatusNotFound, "service_not_found")
 		return
