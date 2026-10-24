@@ -5,7 +5,7 @@ import { api, type Booking } from "../../api";
 import { ErrorText, PageTitle, Spinner, cx, EmptyState } from "../../components/ui";
 import { addDays, dayOfMonth, fmtMoney, fmtWeekdayDate, fmtWeekdayShort, ymd } from "../../time";
 import BookingSheet, { isCancelled } from "./BookingSheet";
-import { NewBookingButton, useMaster } from "./CabinetLayout";
+import { CabinetTools, useMaster } from "./CabinetLayout";
 import { BookingRow } from "./TodayPage";
 
 const BACK = 30;
@@ -44,9 +44,14 @@ export default function CalendarPage() {
 
   return (
     <>
-      <PageTitle over={fmtWeekdayDate(new Date(day + "T12:00:00Z"), "UTC")}>{t("tab_calendar")}</PageTitle>
+      <PageTitle
+        over={fmtWeekdayDate(new Date(day + "T12:00:00Z"), "UTC")}
+        right={<CabinetTools date={day >= today ? day : today} />}
+      >
+        {t("tab_calendar")}
+      </PageTitle>
 
-      <div ref={strip} className="no-scrollbar flex scroll-pl-5 gap-1.5 overflow-x-auto px-5 pt-5">
+      <div ref={strip} className="scroll-x no-scrollbar flex scroll-pl-5 gap-1.5 overflow-x-auto px-5 pt-5">
         {days.map((d) => {
           const n = (byDay.get(d) ?? []).filter((b) => !isCancelled(b)).length;
           const on = d === day;
@@ -89,7 +94,6 @@ export default function CalendarPage() {
         ))}
       </div>
 
-      <NewBookingButton date={day >= today ? day : today} />
       {open && <BookingSheet booking={open} tz={tz} onClose={() => setOpen(null)} />}
     </>
   );

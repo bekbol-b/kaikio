@@ -1,5 +1,7 @@
-// Light, dark or "system". The choice lives in localStorage and is applied as
-// data-theme on <html>; index.html applies it before first paint too.
+// Light or dark. Until the user picks one we follow the system ("system");
+// the buttons only ever switch light <-> dark. The choice lives in
+// localStorage and is applied as data-theme on <html>; index.html applies it
+// before first paint too.
 export type ThemeChoice = "system" | "light" | "dark";
 
 const KEY = "kaikio_theme";
@@ -22,6 +24,19 @@ export function setTheme(choice: ThemeChoice) {
     // Still apply it for this visit.
   }
   applyTheme(choice);
+}
+
+/** The theme on screen now: the saved one, else the system's. */
+export function effectiveTheme(choice: ThemeChoice = getTheme()): "light" | "dark" {
+  if (choice !== "system") return choice;
+  return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+/** Flip light <-> dark and remember it. Returns the new theme. */
+export function toggleTheme(): "light" | "dark" {
+  const next = effectiveTheme() === "dark" ? "light" : "dark";
+  setTheme(next);
+  return next;
 }
 
 export function applyTheme(choice: ThemeChoice = getTheme()) {

@@ -10,7 +10,7 @@ import {
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { LANGS } from "../i18n";
-import { getTheme, setTheme, type ThemeChoice } from "../theme";
+import { effectiveTheme, setTheme, toggleTheme } from "../theme";
 import { Bird } from "./Logo";
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
@@ -212,11 +212,11 @@ export function LangSwitch({ className }: { className?: string }) {
   );
 }
 
-/** Auto / Light / Dark, same look as LangSwitch. */
+/** Light / Dark, same look as LangSwitch. */
 export function ThemeSwitch({ className }: { className?: string }) {
   const { t } = useTranslation();
-  const [choice, setChoice] = useState<ThemeChoice>(getTheme);
-  const options: ThemeChoice[] = ["system", "light", "dark"];
+  const [current, setCurrent] = useState(() => effectiveTheme());
+  const options = ["light", "dark"] as const;
   return (
     <span role="group" aria-label={t("theme")} className={cx("flex gap-0.5 rounded-full bg-chip p-[3px]", className)}>
       {options.map((o) => (
@@ -225,12 +225,12 @@ export function ThemeSwitch({ className }: { className?: string }) {
           type="button"
           onClick={() => {
             setTheme(o);
-            setChoice(o);
+            setCurrent(o);
           }}
-          aria-pressed={choice === o}
+          aria-pressed={current === o}
           className={cx(
             "h-8 cursor-pointer rounded-full px-3 text-[13px] transition",
-            choice === o ? "bg-paper text-ink" : "text-muted hover:text-ink",
+            current === o ? "bg-paper text-ink" : "text-muted hover:text-ink",
           )}
         >
           {t(`theme_${o}`)}
@@ -240,21 +240,22 @@ export function ThemeSwitch({ className }: { className?: string }) {
   );
 }
 
-/** Round button that cycles the theme: auto, light, dark. For headers. */
-export function ThemeButton() {
+/** Round button that switches light <-> dark. Shows a moon in the light
+ *  theme (tap for dark) and a sun in the dark one. */
+export function ThemeButton({ className }: { className?: string }) {
   const { t } = useTranslation();
-  const [choice, setChoice] = useState<ThemeChoice>(getTheme);
-  const next: Record<ThemeChoice, ThemeChoice> = { system: "light", light: "dark", dark: "system" };
+  const [current, setCurrent] = useState(() => effectiveTheme());
+  const label = t(current === "dark" ? "theme_to_light" : "theme_to_dark");
   return (
     <button
       type="button"
-      onClick={() => {
-        setTheme(next[choice]);
-        setChoice(next[choice]);
-      }}
-      aria-label={`${t("theme")}: ${t(`theme_${choice}`)}`}
-      title={`${t("theme")}: ${t(`theme_${choice}`)}`}
-      className="flex h-[38px] w-[38px] shrink-0 cursor-pointer items-center justify-center rounded-full bg-chip text-ink hover:bg-line"
+      onClick={() => setCurrent(toggleTheme())}
+      aria-label={label}
+      title={label}
+      className={cx(
+        "flex h-[38px] w-[38px] shrink-0 cursor-pointer items-center justify-center rounded-full bg-chip text-ink hover:bg-line",
+        className,
+      )}
     >
       <svg
         aria-hidden="true"
@@ -266,18 +267,13 @@ export function ThemeButton() {
         strokeWidth="1.8"
         strokeLinecap="round"
       >
-        {choice === "light" && (
+        {current === "dark" ? (
           <>
             <circle cx="12" cy="12" r="4" />
             <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
           </>
-        )}
-        {choice === "dark" && <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />}
-        {choice === "system" && (
-          <>
-            <circle cx="12" cy="12" r="8" />
-            <path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" />
-          </>
+        ) : (
+          <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />
         )}
       </svg>
     </button>

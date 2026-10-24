@@ -38,7 +38,7 @@ export default function MasterHome({
         <Initial name={m.display_name} size={64} />
       </section>
 
-      <div className="no-scrollbar flex gap-2 overflow-x-auto px-5 pt-4">
+      <div className="scroll-x no-scrollbar flex gap-2 overflow-x-auto px-5 pt-4">
         {first && <NextFree slug={m.slug} service={first} tz={m.timezone} />}
         {m.instagram && (
           <a className="pill" href={`https://instagram.com/${m.instagram}`} target="_blank" rel="noopener">

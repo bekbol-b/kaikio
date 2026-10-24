@@ -3,7 +3,7 @@ import { Navigate, NavLink, Outlet, useOutletContext } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, ApiError, getToken, setToken, type Master } from "../../api";
-import { ErrorText, Icon, Spinner, cx, type IconName, HeaderTools } from "../../components/ui";
+import { ErrorText, HeaderTools, Icon, IconButton, Spinner, ThemeButton, cx, type IconName } from "../../components/ui";
 import { Logo } from "../../components/Logo";
 import ProfileForm from "../../components/ProfileForm";
 import NewBookingSheet, { type NewBookingPrefill } from "./NewBookingSheet";
@@ -49,7 +49,7 @@ export default function CabinetLayout() {
   }
 
   return (
-    <div className="mx-auto min-h-dvh max-w-md pb-40">
+    <div className="mx-auto min-h-dvh max-w-md pb-28">
       <Outlet context={{ master: master.data, newBooking } satisfies CabinetContext} />
       <BottomNav />
       {prefill && <NewBookingSheet master={master.data} prefill={prefill} onClose={close} />}
@@ -100,21 +100,24 @@ function Onboarding() {
 }
 
 /** Floating "+ Booking" button above the bottom nav. */
-export function NewBookingButton({ date }: { date?: string }) {
+/** Icon buttons on the right of a cabinet page title: my link (optional),
+ *  light/dark, and "+" for a new booking on the given day. */
+export function CabinetTools({ date, link }: { date?: string; link?: boolean }) {
   const { t } = useTranslation();
   const newBooking = useNewBooking();
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[92px] z-20">
-      <div className="mx-auto flex max-w-md justify-end px-5">
-        <button
-          type="button"
-          onClick={() => newBooking({ date })}
-          className="pointer-events-auto flex h-[52px] cursor-pointer items-center gap-2 rounded-full bg-ink px-5 text-[15px] text-paper shadow-lg shadow-ink/10 hover:opacity-90"
-        >
-          <Icon name="plus" size={16} strokeWidth={2} />
-          {t("new_booking")}
-        </button>
-      </div>
+    <div className="flex shrink-0 items-center gap-2 pb-1">
+      {link && <IconButton icon="link" label={t("my_link")} to="/share" className="h-[38px] w-[38px]" />}
+      <ThemeButton />
+      <button
+        type="button"
+        onClick={() => newBooking({ date })}
+        aria-label={t("new_booking_short")}
+        title={t("new_booking_short")}
+        className="flex h-[38px] w-[38px] shrink-0 cursor-pointer items-center justify-center rounded-full bg-accent hover:brightness-[0.97]"
+      >
+        <Icon name="plus" size={18} strokeWidth={2.2} />
+      </button>
     </div>
   );
 }

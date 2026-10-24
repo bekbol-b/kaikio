@@ -55,7 +55,7 @@ export default function ClientsPage() {
         </label>
       </div>
 
-      <div className="no-scrollbar flex gap-1.5 overflow-x-auto px-5 pt-3">
+      <div className="scroll-x no-scrollbar flex gap-1.5 overflow-x-auto px-5 pt-3">
         {FILTERS.map((f) => (
           <Chip key={f} active={filter === f} onClick={() => setFilter(f)}>
             {t(`filter_${f}`)}

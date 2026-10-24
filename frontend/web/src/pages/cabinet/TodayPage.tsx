@@ -1,12 +1,11 @@
 import { useState } from "react";
-import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, type Booking, type Schedule } from "../../api";
 import { Badge, ErrorText, Icon, PageTitle, Spinner, buttonCls, cx, EmptyState } from "../../components/ui";
 import { fmtDuration, fmtMoney, fmtTime, fmtWeekdayDate, hhmm, isoWeekday, minuteOfDay, waNumber, ymd } from "../../time";
 import BookingSheet, { isCancelled, statusTone } from "./BookingSheet";
-import { NewBookingButton, useMaster, useNewBooking } from "./CabinetLayout";
+import { CabinetTools, useMaster, useNewBooking } from "./CabinetLayout";
 import SetupCard from "./SetupCard";
 
 const MIN_GAP = 30; // shorter free time isn't worth showing
@@ -74,14 +73,7 @@ export default function TodayPage() {
 
   return (
     <>
-      <PageTitle
-        over={fmtWeekdayDate(now, tz)}
-        right={
-          <Link to="/share" className="pill">
-            {t("my_link")}
-          </Link>
-        }
-      >
+      <PageTitle over={fmtWeekdayDate(now, tz)} right={<CabinetTools date={today} link />}>
         {t("tab_today")}
       </PageTitle>
 
@@ -124,7 +116,6 @@ export default function TodayPage() {
         </>
       )}
 
-      <NewBookingButton date={today} />
       {open && <BookingSheet booking={open} tz={tz} onClose={() => setOpen(null)} />}
     </>
   );

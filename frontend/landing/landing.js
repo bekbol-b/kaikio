@@ -198,34 +198,44 @@
       var lang = b.getAttribute("data-lang");
       try { localStorage.setItem(KEY, lang); } catch (e) {}
       apply(lang);
+      if (typeof paintButtons === "function") paintButtons();
     });
   });
 
   apply(detect());
 
-  // Theme: auto -> light -> dark, shared with the booking pages.
+  // Theme: follows the system until the visitor taps the button, which
+  // switches light <-> dark. Shared with the booking pages.
   var THEME = "kaikio_theme";
-  var NAMES = { ru: ["Тема", { system: "авто", light: "светлая", dark: "тёмная" }], ky: ["Тема", { system: "авто", light: "жарык", dark: "караңгы" }], en: ["Theme", { system: "auto", light: "light", dark: "dark" }] };
-  function getTheme() {
-    try { var t = localStorage.getItem(THEME); if (t === "light" || t === "dark") return t; } catch (e) {}
-    return "system";
+  var LABELS = {
+    ru: { dark: "Тёмная тема", light: "Светлая тема" },
+    ky: { dark: "Караңгы тема", light: "Жарык тема" },
+    en: { dark: "Dark theme", light: "Light theme" },
+  };
+  function current() {
+    var t = document.documentElement.getAttribute("data-theme");
+    if (t === "light" || t === "dark") return t;
+    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   }
-  function setTheme(mode) {
-    try { if (mode === "system") localStorage.removeItem(THEME); else localStorage.setItem(THEME, mode); } catch (e) {}
-    if (mode === "system") document.documentElement.removeAttribute("data-theme");
-    else document.documentElement.setAttribute("data-theme", mode);
-    var n = NAMES[document.documentElement.lang] || NAMES.ru;
+  function paintButtons() {
+    var mode = current();
+    var l = LABELS[document.documentElement.lang] || LABELS.ru;
+    var label = mode === "dark" ? l.light : l.dark; // what a tap does
     document.querySelectorAll(".theme-btn").forEach(function (b) {
       b.setAttribute("data-mode", mode);
-      b.setAttribute("aria-label", n[0] + ": " + n[1][mode]);
-      b.title = n[0] + ": " + n[1][mode];
+      b.setAttribute("aria-label", label);
+      b.title = label;
     });
   }
-  var NEXT = { system: "light", light: "dark", dark: "system" };
   document.querySelectorAll(".theme-btn").forEach(function (b) {
-    b.addEventListener("click", function () { setTheme(NEXT[getTheme()]); });
+    b.addEventListener("click", function () {
+      var next = current() === "dark" ? "light" : "dark";
+      try { localStorage.setItem(THEME, next); } catch (e) {}
+      document.documentElement.setAttribute("data-theme", next);
+      paintButtons();
+    });
   });
-  setTheme(getTheme());
+  paintButtons();
   var year = document.getElementById("year");
   if (year) year.textContent = new Date().getFullYear();
 })();

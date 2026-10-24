@@ -114,7 +114,7 @@ export default function NewBookingSheet({
           {free.length > 0 && (
             <div className="-mt-2 flex flex-col gap-2">
               <span className="text-[13px] text-muted">{t("free_times")}</span>
-              <div className="no-scrollbar -mx-5 flex gap-1.5 overflow-x-auto px-5">
+              <div className="scroll-x no-scrollbar -mx-5 flex gap-1.5 overflow-x-auto px-5">
                 {free.map((s) => (
                   <Chip key={s.starts_at} active={s.time === time} onClick={() => setTime(s.time)}>
                     {s.time}

@@ -96,7 +96,7 @@ export default function TimeStep({
 
       {firstFree && current && (
         <>
-          <div className="no-scrollbar flex gap-1.5 overflow-x-auto px-5 pt-6">
+          <div className="scroll-x no-scrollbar flex gap-1.5 overflow-x-auto px-5 pt-6">
             {days.map((d) => (
               <DayChip
                 key={d.date}
