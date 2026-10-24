@@ -23,6 +23,7 @@ import SharePage from "./pages/cabinet/SharePage";
 import AccountPage from "./pages/cabinet/AccountPage";
 import BookPage from "./pages/book/BookPage";
 import DonePage from "./pages/book/DonePage";
+import ChatsPage, { ChatPage } from "./pages/cabinet/ChatsPage";
 import MyPage from "./pages/book/MyPage";
 
 const queryClient = new QueryClient({
@@ -68,6 +69,8 @@ createRoot(document.getElementById("root")!).render(
             <Route path="reviews" element={<ReviewsPage />} />
             <Route path="share" element={<SharePage />} />
             <Route path="account" element={<AccountPage />} />
+            <Route path="messages" element={<ChatsPage />} />
+            <Route path="messages/:id" element={<ChatPage />} />
           </Route>
           <Route path="/b/:token" element={<DonePage />} />
           <Route path="/my" element={<MyPage />} />

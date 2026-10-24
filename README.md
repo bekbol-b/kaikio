@@ -51,13 +51,14 @@ docker compose -f docker-compose.staging.yml --env-file .env.staging up -d --bui
   `GET /api/master/schedule`, `PUT /api/master/schedule/hours` (часы недели, `template`: `5/2`, `6/1`, `2/2`, `evening`, `custom`, и `cycle` `{on, off, start}` для сменного графика), `POST /api/master/time-off`, `DELETE /api/master/time-off/{id}`,
   `GET /api/master/bookings?from=YYYY-MM-DD&to=YYYY-MM-DD`, `POST /api/master/bookings` (запись вручную), `PATCH /api/master/bookings/{id}` (статус; при `cancelled_master` можно `message`), `POST /api/master/bookings/{id}/move` (`starts_at`, `message`),
   `GET /api/master/clients`, `GET /api/master/clients/{phone}`, `PUT /api/master/clients/{phone}/note`,
+  чат по записи: `GET /api/master/chats` (переписки, `unread`), `GET|POST /api/master/bookings/{id}/messages` (`body` до 1000 символов; чтение отмечает сообщения клиента прочитанными),
   `GET /api/master/photos`, `POST /api/master/photos` (multipart, поле `photo`, JPEG или PNG до 8 МБ, до 20 фото), `PUT /api/master/photos/order` (`{"ids": [...]}`, все фото в новом порядке), `DELETE /api/master/photos/{id}`,
   `GET /api/master/reviews?before=<id>` (средняя, отзывы по 20, `more`), `PATCH /api/master/reviews/{id}` (`reply`, пустой убирает ответ; `hidden_reason`: `rude`, `personal`, `off_topic`, пустой показывает текст),
   `GET /api/master/telegram` (`bot`, `connected`), `POST /api/master/telegram/link` (одноразовая ссылка `t.me/<бот>?start=m_<код>`; 503 без бота), `DELETE /api/master/telegram`
 - Публичная запись:
   `GET /api/public/pages/{slug}` (HTML страницы мастера с превью ссылки, nginx отдаёт его на `kaikio.com/<slug>`), `GET /api/public/masters/{slug}` (с `photos`, `rating` и тремя последними `reviews`), `GET /api/public/masters/{slug}/reviews?before=<id>`, `GET /api/public/photos/{key}` (файл фото), `GET /api/public/masters/{slug}/slots?service_id=&date=&days=`,
   `POST /api/public/masters/{slug}/bookings`, `GET /api/public/bookings/{token}`, `POST /api/public/bookings/{token}/cancel`,
-  `POST /api/public/bookings/{token}/accept` (клиент согласен с переносом), `POST /api/public/bookings/{token}/reschedule` (`starts_at`, свободный слот),
+  `POST /api/public/bookings/{token}/accept` (клиент согласен с переносом), `POST /api/public/bookings/{token}/reschedule` (`starts_at`, свободный слот), `GET|POST /api/public/bookings/{token}/messages` (чат с мастером),
   `POST /api/public/bookings/{token}/review` (`rating` 1–5, `text`; в `GET` брони есть `review` и `can_review`); в брони также `telegram_bot` (имя бота или пусто) и `telegram` (напоминания идут в чат)
 - Аккаунт клиента (вход через Telegram-бота, сессия в заголовке `X-Client-Token`):
   `POST /api/client/login` (`code`, `secret`, `url` на бота; 503 без бота), `POST /api/client/login/check` (`code`, `secret`; 202 пока номер не прислан, 200 с `token` один раз, 410 если устарело),

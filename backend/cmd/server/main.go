@@ -110,6 +110,9 @@ func main() {
 	mux.Handle("GET /api/master/clients", authed(master.ListClients))
 	mux.Handle("GET /api/master/clients/{phone}", authed(master.GetClient))
 	mux.Handle("PUT /api/master/clients/{phone}/note", authed(master.PutClientNote))
+	mux.Handle("GET /api/master/chats", authed(master.ListChats))
+	mux.Handle("GET /api/master/bookings/{id}/messages", authed(master.ListMessages))
+	mux.Handle("POST /api/master/bookings/{id}/messages", authed(master.SendMessage))
 
 	// Public booking page
 	mux.HandleFunc("GET /api/public/pages/{slug}", page.MasterPage)
@@ -120,6 +123,8 @@ func main() {
 	mux.HandleFunc("POST /api/public/bookings/{token}/cancel", public.CancelBooking)
 	mux.HandleFunc("POST /api/public/bookings/{token}/accept", public.AcceptBooking)
 	mux.HandleFunc("POST /api/public/bookings/{token}/reschedule", public.RescheduleBooking)
+	mux.HandleFunc("GET /api/public/bookings/{token}/messages", public.ListMessages)
+	mux.HandleFunc("POST /api/public/bookings/{token}/messages", public.SendMessage)
 	mux.HandleFunc("GET /api/public/photos/{key...}", public.ServePhoto)
 	mux.HandleFunc("GET /api/public/masters/{slug}/reviews", public.ListReviews)
 	mux.HandleFunc("POST /api/public/bookings/{token}/review", public.CreateReview)

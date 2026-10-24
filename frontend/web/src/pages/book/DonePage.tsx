@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { api, ApiError, type ClientBooking } from "../../api";
 import { Button, ErrorText, Icon, Spinner, Textarea, buttonCls, HeaderTools } from "../../components/ui";
 import { ReviewCard, StarInput } from "../../components/Stars";
+import { ChatThread } from "../../components/Chat";
 import { Bird, Logo } from "../../components/Logo";
 import { publicOrigin } from "../../hosts";
 import { fmtMoney, fmtRelativeDay, fmtTime, fmtWeekdayDate, waNumber, ymd } from "../../time";
@@ -198,6 +199,8 @@ function Booking({
         </div>
       )}
 
+      <BookingChat b={b} />
+
       <div className="mt-auto flex flex-col items-center gap-4 px-5 pt-10">
         {byMaster && canMove && (
           <Link to={moveLink} className={buttonCls("primary", "lg", "self-stretch")}>
@@ -229,6 +232,38 @@ function Booking({
         )}
       </div>
     </>
+  );
+}
+
+/** The chat with the master about this booking (#11). */
+function BookingChat({ b }: { b: ClientBooking }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const key = ["client-messages", b.cancel_token];
+  const messages = useQuery({
+    queryKey: key,
+    queryFn: () => api.clientMessages(b.cancel_token),
+    refetchInterval: 15_000,
+  });
+  const send = useMutation({
+    mutationFn: (body: string) => api.sendClientMessage(b.cancel_token, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: key }),
+  });
+  return (
+    <section className="flex flex-col gap-3 px-5 pt-8" aria-labelledby="chat-title">
+      <h2 id="chat-title" className="text-[13px] font-normal text-muted">
+        {t("chat_with", { name: b.master_name })}
+      </h2>
+      <ChatThread
+        messages={messages.data ?? []}
+        me="client"
+        tz={b.timezone}
+        empty={t("chat_empty_client")}
+        onSend={(body) => send.mutateAsync(body)}
+        sending={send.isPending}
+        error={send.error ?? messages.error}
+      />
+    </section>
   );
 }
 

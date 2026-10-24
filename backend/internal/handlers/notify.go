@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -129,6 +130,30 @@ func (n *Notifier) notify(ctx context.Context, bookingID int64, ev event, old ti
 		text = botText(lang, "client_accept", card)
 	}
 	return n.Bot.Send(ctx, *b.masterChat, text)
+}
+
+// NotifyMessage sends a chat message to the other side of the booking (#11).
+func (n *Notifier) NotifyMessage(bookingID int64, author, body string) {
+	if n == nil || n.Bot == nil {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), notifyTimeout)
+		defer cancel()
+		b, err := n.load(ctx, bookingID)
+		if err == nil {
+			if author == "master" && b.clientChat != nil {
+				err = n.Bot.Send(ctx, *b.clientChat, botText(b.clientLang, "chat_from_master", body, n.PublicURL+"/b/"+b.token))
+			} else if author == "client" && b.masterChat != nil {
+				card := lineJoin(b.client+" · "+b.service, fmtWhen(b.startsAt, b.loc, b.masterLang))
+				err = n.Bot.Send(ctx, *b.masterChat, botText(b.masterLang, "chat_from_client", card, body,
+					n.AppURL+"/messages/"+strconv.FormatInt(bookingID, 10)))
+			}
+		}
+		if err != nil {
+			log.Printf("notify booking %d message: %v", bookingID, err)
+		}
+	}()
 }
 
 // HandleUpdate answers a message to the bot. "/start b_<token>" connects the

@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { Navigate, NavLink, Outlet, useOutletContext } from "react-router";
+import { Link, Navigate, NavLink, Outlet, useOutletContext } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, ApiError, getToken, setToken, type Master } from "../../api";
@@ -108,6 +108,7 @@ export function CabinetTools({ date, link }: { date?: string; link?: boolean }) 
   return (
     <div className="flex shrink-0 items-center gap-2 pb-1">
       {link && <IconButton icon="link" label={t("my_link")} to="/share" className="h-[38px] w-[38px]" />}
+      <ChatsButton />
       <ThemeButton />
       <button
         type="button"
@@ -119,6 +120,27 @@ export function CabinetTools({ date, link }: { date?: string; link?: boolean }) 
         <Icon name="plus" size={18} strokeWidth={2.2} />
       </button>
     </div>
+  );
+}
+
+/** Messages from clients (#11), with the number of unread ones. */
+function ChatsButton() {
+  const { t } = useTranslation();
+  const chats = useQuery({ queryKey: ["chats"], queryFn: api.chats, refetchInterval: 30_000 });
+  const unread = (chats.data ?? []).reduce((n, c) => n + c.unread, 0);
+  return (
+    <Link
+      to="/messages"
+      aria-label={unread ? `${t("chats_title")}: ${unread}` : t("chats_title")}
+      className="relative flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full bg-chip text-ink hover:bg-line"
+    >
+      <Icon name="chat" size={16} strokeWidth={2} />
+      {unread > 0 && (
+        <span className="absolute -top-1 -right-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-danger px-1 text-[11px] text-paper">
+          {unread > 9 ? "9+" : unread}
+        </span>
+      )}
+    </Link>
   );
 }
 

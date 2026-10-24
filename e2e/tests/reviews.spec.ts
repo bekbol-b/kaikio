@@ -25,9 +25,11 @@ test("client reviews a visit and the master hides the text", async ({ page, requ
   await page.goto(`/b/${booking.client_token}`);
   await expect(page.getByRole("heading", { name: /How did it go\?|Как всё прошло\?|Баары кандай өттү\?/ })).toBeVisible();
   await page.getByRole("radio").nth(4).click();
-  await page.getByRole("textbox").fill("Very neat work, thank you!");
+  await page.getByRole("textbox", { name: /^(Review text|Текст отзыва|Пикирдин тексти)$/ }).fill("Very neat work, thank you!");
   await page.getByRole("button", { name: /^(Send review|Отправить отзыв|Пикир жөнөтүү)$/ }).click();
-  await expect(page.getByRole("heading", { name: /Thanks for your review|Спасибо за отзыв|Пикириңиз үчүн рахмат/ })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /Thanks for your review|Спасибо за отзыв|Пикириңиз үчүн рахмат/ }),
+  ).toBeVisible();
 
   await page.goto(`/${slug}`);
   const reviews = page.locator("#reviews");
