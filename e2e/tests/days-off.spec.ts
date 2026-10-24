@@ -29,9 +29,9 @@ test("master takes a day off from the calendar", async ({ page, request }) => {
   await page.evaluate((t) => localStorage.setItem("kaikio_token", t), token);
   await page.goto("/calendar");
   await page.locator(`[data-day="${tomorrow}"]`).click();
-  await page.getByRole("button", { name: /Take the day off|Сделать выходным|Дем алыш кылуу/ }).click();
+  await page.getByRole("button", { name: /Can't make it|Не смогу выйти|Чыга албайм/ }).click();
   await page.getByRole("button", { name: /^(Vacation|Отпуск|Өргүү)$/ }).click();
-  await page.getByRole("button", { name: /Close booking|Закрыть запись|жазылууну жабуу/ }).click();
+  await page.getByRole("button", { name: /^(Close booking|Закрыть запись|Жазылууну жабуу)$/ }).click();
 
   await expect(page.getByText(/Not working|Не работаю|Иштебейм/)).toBeVisible();
   expect(await slots()).toBe(0);

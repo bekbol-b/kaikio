@@ -91,6 +91,12 @@ export interface Booking {
   status: BookingStatus;
   source: "online" | "manual";
   created_at: string;
+  /** What the master wrote to the client when moving or cancelling. */
+  master_message: string;
+  /** The start before the master moved it, until the client answers. */
+  moved_from: string | null;
+  /** The secret of the client's page /b/<token>; only in the cabinet. */
+  client_token?: string;
 }
 
 export interface ManualBookingInput {
@@ -232,7 +238,10 @@ export const api = {
   deleteTimeOff: (id: number) => request<void>("DELETE", `/api/master/time-off/${id}`),
 
   bookings: (from: string, to: string) => request<Booking[]>("GET", `/api/master/bookings?from=${from}&to=${to}`),
-  setBookingStatus: (id: number, status: BookingStatus) => request<Booking>("PATCH", `/api/master/bookings/${id}`, { status }),
+  setBookingStatus: (id: number, status: BookingStatus, message = "") =>
+    request<Booking>("PATCH", `/api/master/bookings/${id}`, { status, message }),
+  moveBooking: (id: number, starts_at: string, message: string) =>
+    request<Booking>("POST", `/api/master/bookings/${id}/move`, { starts_at, message }),
   createBooking: (b: ManualBookingInput) => request<Booking>("POST", "/api/master/bookings", b),
 
   clients: () => request<Client[]>("GET", "/api/master/clients"),
@@ -253,4 +262,7 @@ export const api = {
   ) => request<ClientBooking>("POST", `/api/public/masters/${encodeURIComponent(slug)}/bookings`, b),
   clientBooking: (token: string) => request<ClientBooking>("GET", `/api/public/bookings/${token}`),
   cancelClientBooking: (token: string) => request<ClientBooking>("POST", `/api/public/bookings/${token}/cancel`),
+  acceptClientBooking: (token: string) => request<ClientBooking>("POST", `/api/public/bookings/${token}/accept`),
+  rescheduleClientBooking: (token: string, starts_at: string) =>
+    request<ClientBooking>("POST", `/api/public/bookings/${token}/reschedule`, { starts_at }),
 };

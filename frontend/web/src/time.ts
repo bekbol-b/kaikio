@@ -68,13 +68,13 @@ export function addDays(date: string, days: number): string {
 export const fmtTime = (v: string | Date, tz: string) => parts(toDate(v), tz).time;
 
 /** "26 октября" / "26-октябрь" / "26 October" */
-export function fmtDayMonth(v: string | Date, tz: string): string {
+export function fmtDayMonth(v: string | Date, tz: string, lang = i18n.language): string {
   const d = toDate(v);
-  if (i18n.language === "ky") {
+  if (lang === "ky") {
     const p = parts(d, tz);
     return `${p.day}-${KY_MONTHS[p.month - 1]}`;
   }
-  return new Intl.DateTimeFormat(INTL[i18n.language] ?? "ru-RU", { timeZone: tz, day: "numeric", month: "long" }).format(d);
+  return new Intl.DateTimeFormat(INTL[lang] ?? "ru-RU", { timeZone: tz, day: "numeric", month: "long" }).format(d);
 }
 
 /** "понедельник, 26 октября" / "26-октябрь, дүйшөмбү" / "Monday 26 October" */

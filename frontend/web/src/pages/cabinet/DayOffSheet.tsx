@@ -1,43 +1,58 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { api } from "../../api";
-import { Button, Chip, ErrorText, Field, Input, Sheet } from "../../components/ui";
-import { addDays } from "../../time";
+import { api, type Booking } from "../../api";
+import { Button, Chip, ErrorText, Field, Input, Sheet, Toggle } from "../../components/ui";
+import { addDays, minuteOfDay, ymd } from "../../time";
 
 const REASONS = ["reason_vacation", "reason_sick", "reason_personal"] as const;
 
+const isDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
+const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+
 /**
- * Marks whole days off, from `from` to an inclusive end date, with a reason.
- * `bookingsOn` counts active bookings on a date, to warn that they stay.
+ * "Can't make it": closes whole days (from `from` to an inclusive end date)
+ * or some hours of one day, with a reason. `bookings` are the active ones
+ * around, to warn about those the master still has to move or cancel.
  */
 export default function DayOffSheet({
   from: initial,
-  bookingsOn,
+  bookings,
+  tz,
   onClose,
 }: {
   from: string;
-  bookingsOn: (date: string) => number;
+  bookings: Booking[];
+  tz: string;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [from, setFrom] = useState(initial);
   const [to, setTo] = useState(initial);
+  const [wholeDay, setWholeDay] = useState(true);
+  const [start, setStart] = useState("10:00");
+  const [end, setEnd] = useState("14:00");
   const [chip, setChip] = useState("");
   const [custom, setCustom] = useState("");
   const reason = chip ? t(chip) : custom;
 
-  const last = to < from ? from : to;
-  // The date inputs are empty while being edited; count only a real range.
-  let affected = 0;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(from) && /^\d{4}-\d{2}-\d{2}$/.test(last)) {
-    for (let d = from, i = 0; d <= last && i < 366; d = addDays(d, 1), i++) affected += bookingsOn(d);
-  }
+  const last = wholeDay && to > from ? to : from;
+  // Bookings that fall into the closed days or hours; the date inputs are empty while being edited.
+  const affected = !isDate(from)
+    ? 0
+    : bookings.filter((b) => {
+        const d = ymd(new Date(b.starts_at), tz);
+        if (wholeDay) return d >= from && d <= last;
+        return d === from && minuteOfDay(b.starts_at, tz) < toMin(end) && minuteOfDay(b.ends_at, tz) > toMin(start);
+      }).length;
 
   const add = useMutation({
-    // Whole days in the master's timezone: [from 00:00, day after "to" 00:00).
-    mutationFn: () => api.addTimeOff(`${from}T00:00`, `${addDays(last, 1)}T00:00`, reason),
+    // In the master's timezone: whole days are [from 00:00, day after "to" 00:00).
+    mutationFn: () =>
+      wholeDay
+        ? api.addTimeOff(`${from}T00:00`, `${addDays(last, 1)}T00:00`, reason)
+        : api.addTimeOff(`${from}T${start}`, `${from}T${end}`, reason),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["schedule"] });
       qc.invalidateQueries({ queryKey: ["slots"] });
@@ -53,14 +68,31 @@ export default function DayOffSheet({
   return (
     <Sheet open onClose={onClose} title={t("day_off_title")}>
       <form onSubmit={onSubmit} className="flex flex-col gap-4 pb-5">
-        <div className="grid grid-cols-2 gap-3">
-          <Field label={t("from")}>
-            <Input type="date" required value={from} onChange={(e) => setFrom(e.target.value)} />
-          </Field>
-          <Field label={t("to")}>
-            <Input type="date" required min={from} value={to} onChange={(e) => setTo(e.target.value)} />
-          </Field>
-        </div>
+        <Toggle label={t("whole_day")} checked={wholeDay} onChange={setWholeDay} />
+        {wholeDay ? (
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={t("from")}>
+              <Input type="date" required value={from} onChange={(e) => setFrom(e.target.value)} />
+            </Field>
+            <Field label={t("to")}>
+              <Input type="date" required min={from} value={to} onChange={(e) => setTo(e.target.value)} />
+            </Field>
+          </div>
+        ) : (
+          <>
+            <Field label={t("date")}>
+              <Input type="date" required value={from} onChange={(e) => setFrom(e.target.value)} />
+            </Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label={t("from")}>
+                <Input type="time" step={300} required value={start} onChange={(e) => setStart(e.target.value)} />
+              </Field>
+              <Field label={t("to_time")}>
+                <Input type="time" step={300} required min={start} value={end} onChange={(e) => setEnd(e.target.value)} />
+              </Field>
+            </div>
+          </>
+        )}
         {/* Not a Field: a <label> around the chips would make a tap anywhere press the first one. */}
         <div role="group" aria-labelledby="day-off-reason" className="flex flex-col gap-1.5">
           <span id="day-off-reason" className="text-[13px] text-muted">

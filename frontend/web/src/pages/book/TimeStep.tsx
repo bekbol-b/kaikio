@@ -8,12 +8,12 @@ import { dayOfMonth, fmtDuration, fmtMoney, fmtTime, fmtWeekdayDate, fmtWeekdayS
 
 const DAYS = 14;
 
-export function StepHeader({ step, onBack }: { step: number; onBack: () => void }) {
+export function StepHeader({ step, onBack }: { step?: number; onBack: () => void }) {
   const { t } = useTranslation();
   return (
     <div className="flex items-center justify-between px-5 pt-4">
       <IconButton icon="back" label={t("back")} onClick={onBack} />
-      <span className="text-[13px] text-muted">{t("step_of", { n: step })}</span>
+      {step && <span className="text-[13px] text-muted">{t("step_of", { n: step })}</span>}
     </div>
   );
 }
@@ -40,6 +40,8 @@ export default function TimeStep({
   onSelect,
   onBack,
   onNext,
+  nextLabel,
+  busy,
 }: {
   master: PublicMaster;
   service: Service;
@@ -48,6 +50,8 @@ export default function TimeStep({
   onSelect: (iso: string | null) => void;
   onBack: () => void;
   onNext: () => void;
+  nextLabel?: string;
+  busy?: boolean;
 }) {
   const { t } = useTranslation();
   const tz = m.timezone;
@@ -74,7 +78,8 @@ export default function TimeStep({
 
   return (
     <div className="mx-auto min-h-dvh max-w-md pb-40">
-      <StepHeader step={1} onBack={onBack} />
+      {/* Moving a booking is one step, not the first of two. */}
+      <StepHeader step={nextLabel ? undefined : 1} onBack={onBack} />
       <div className="px-5 pt-6">
         <h1 className="display text-[34px]">{t("when_title")}</h1>
         <p className="mt-2 text-[15px] text-muted">
@@ -157,8 +162,8 @@ export default function TimeStep({
             {t("you_chose", { when: `${fmtWeekdayDate(selected, tz)}, ${fmtTime(selected, tz)}–${hhmm(pick.end)}` })}
           </span>
         )}
-        <Button size="lg" disabled={!selected} onClick={onNext}>
-          {t("next")}
+        <Button size="lg" disabled={!selected || busy} onClick={onNext}>
+          {nextLabel ?? t("next")}
         </Button>
       </BottomBar>
     </div>

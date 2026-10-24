@@ -66,6 +66,12 @@ type Booking struct {
 	Status       string    `json:"status"`
 	Source       string    `json:"source"` // "online" or "manual"
 	CreatedAt    time.Time `json:"created_at"`
+	// What the master wrote to the client when moving or cancelling, and the
+	// start time before the move until the client answers it.
+	MasterMessage string     `json:"master_message"`
+	MovedFrom     *time.Time `json:"moved_from"`
+	// The secret of the client's booking page /b/<token>.
+	ClientToken string `json:"client_token,omitempty"`
 }
 
 const (

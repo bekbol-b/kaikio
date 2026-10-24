@@ -89,7 +89,25 @@ export default function CalendarPage() {
         })}
       </div>
 
-      {schedule.data && <DayStatus info={info(day)!} tz={tz} past={day < today} onMarkOff={() => setDayOff(true)} />}
+      {schedule.data && (
+        <DayStatus
+          info={info(day)!}
+          tz={tz}
+          past={day < today}
+          pending={active.some((b) => {
+            const off = info(day)?.timeOff;
+            const t = (iso: string) => new Date(iso).getTime();
+            return (
+              !!off &&
+              b.status === "confirmed" &&
+              t(b.starts_at) > Date.now() &&
+              t(b.starts_at) < t(off.ends_at) &&
+              t(b.ends_at) > t(off.starts_at)
+            );
+          })}
+          onMarkOff={() => setDayOff(true)}
+        />
+      )}
 
       <div className="flex items-baseline justify-between px-5 pt-5">
         <span className="text-[13px] text-muted">{t("stat_bookings_n", { count: active.length })}</span>
@@ -115,7 +133,8 @@ export default function CalendarPage() {
       {dayOff && (
         <DayOffSheet
           from={day}
-          bookingsOn={(d) => (byDay.get(d) ?? []).filter((b) => !isCancelled(b)).length}
+          bookings={(query.data ?? []).filter((b) => !isCancelled(b))}
+          tz={tz}
           onClose={() => setDayOff(false)}
         />
       )}
@@ -124,7 +143,19 @@ export default function CalendarPage() {
 }
 
 /** The selected day's hours or time off, with the action that changes it. */
-function DayStatus({ info, tz, past, onMarkOff }: { info: DayInfo; tz: string; past: boolean; onMarkOff: () => void }) {
+function DayStatus({
+  info,
+  tz,
+  past,
+  pending,
+  onMarkOff,
+}: {
+  info: DayInfo;
+  tz: string;
+  past: boolean;
+  pending: boolean;
+  onMarkOff: () => void;
+}) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const remove = useMutation({
@@ -174,6 +205,7 @@ function DayStatus({ info, tz, past, onMarkOff }: { info: DayInfo; tz: string; p
           </Button>
         )}
       </div>
+      {off && pending && !past && <p className="text-[13px] text-muted">{t("day_off_pending")}</p>}
       <ErrorText error={remove.error} />
     </div>
   );

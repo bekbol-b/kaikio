@@ -18,6 +18,10 @@ export default function DonePage() {
     mutationFn: () => api.cancelClientBooking(token),
     onSuccess: (b) => qc.setQueryData(["client-booking", token], b),
   });
+  const accept = useMutation({
+    mutationFn: () => api.acceptClientBooking(token),
+    onSuccess: (b) => qc.setQueryData(["client-booking", token], b),
+  });
 
   const b = booking.data;
   return (
@@ -33,24 +37,55 @@ export default function DonePage() {
         </p>
       )}
       {b && (
-        <Booking b={b} onCancel={() => confirm(t("confirm_cancel_client")) && cancel.mutate()} cancelling={cancel.isPending} />
+        <Booking
+          b={b}
+          onCancel={() => confirm(t("confirm_cancel_client")) && cancel.mutate()}
+          cancelling={cancel.isPending}
+          onAccept={() => accept.mutate()}
+          accepting={accept.isPending}
+        />
       )}
       <div className="px-5">
-        <ErrorText error={cancel.error} />
+        <ErrorText error={cancel.error ?? accept.error} />
       </div>
     </div>
   );
 }
 
-function Booking({ b, onCancel, cancelling }: { b: ClientBooking; onCancel: () => void; cancelling: boolean }) {
+function Booking({
+  b,
+  onCancel,
+  cancelling,
+  onAccept,
+  accepting,
+}: {
+  b: ClientBooking;
+  onCancel: () => void;
+  cancelling: boolean;
+  onAccept: () => void;
+  accepting: boolean;
+}) {
   const { t } = useTranslation();
   const tz = b.timezone;
   const upcoming = b.status === "confirmed" && new Date(b.starts_at).getTime() > Date.now();
   const cancelled = b.status === "cancelled_client" || b.status === "cancelled_master";
   const when = `${fmtWeekdayDate(b.starts_at, tz)}, ${fmtTime(b.starts_at, tz)}`;
   const day = fmtRelativeDay(ymd(new Date(b.starts_at), tz), ymd(new Date(), tz));
+  // The master moved it and waits for an answer, or cancelled it and the client may pick a new time.
+  const moved = upcoming && b.moved_from !== null;
+  const byMaster = b.status === "cancelled_master";
+  const canMove = b.service_id !== null && (upcoming || byMaster);
+  const moveLink = `/${b.master_slug}?service=${b.service_id}&step=time&move=${b.cancel_token}`;
 
-  const title = cancelled ? t("booking_cancelled") : b.status === "confirmed" ? t("booked_title") : t(`status.${b.status}`);
+  const title = moved
+    ? t("moved_by_master")
+    : byMaster
+      ? t("cancelled_by_master")
+      : cancelled
+        ? t("booking_cancelled")
+        : b.status === "confirmed"
+          ? t("booked_title")
+          : t(`status.${b.status}`);
   const waText = t("wa_client_text", { service: b.service_name, when });
 
   return (
@@ -64,8 +99,33 @@ function Booking({ b, onCancel, cancelling }: { b: ClientBooking; onCancel: () =
           <Bird size={72} mood="call" />
         )}
         <h1 className="display pt-2 text-[38px]">{title}</h1>
-        {upcoming && (
+        {moved && b.moved_from && (
+          <p className="text-base text-body">
+            {t("moved_from_to", { name: b.master_name, day, time: fmtTime(b.starts_at, tz) })}{" "}
+            <s className="text-muted">
+              {fmtWeekdayDate(b.moved_from, tz)}, {fmtTime(b.moved_from, tz)}
+            </s>
+          </p>
+        )}
+        {upcoming && !moved && (
           <p className="text-base text-body">{t("master_waits", { name: b.master_name, day, time: fmtTime(b.starts_at, tz) })}</p>
+        )}
+        {(moved || byMaster) && b.master_message && (
+          <blockquote className="rounded-2xl bg-surface p-4 text-[15px] leading-relaxed text-body">
+            «{b.master_message}» <span className="text-muted">— {b.master_name}</span>
+          </blockquote>
+        )}
+        {moved && (
+          <div className="flex flex-col gap-2 pt-2">
+            <Button size="lg" disabled={accepting} onClick={onAccept}>
+              {t("time_suits")}
+            </Button>
+            {canMove && (
+              <Link to={moveLink} className={buttonCls("secondary", "lg")}>
+                {t("pick_other_time")}
+              </Link>
+            )}
+          </div>
         )}
       </section>
 
@@ -91,7 +151,7 @@ function Booking({ b, onCancel, cancelling }: { b: ClientBooking; onCancel: () =
         )}
       </dl>
 
-      {upcoming && (
+      {upcoming && !moved && (
         <div className="flex flex-col gap-2 px-5 pt-5">
           <Button
             size="lg"
@@ -115,12 +175,25 @@ function Booking({ b, onCancel, cancelling }: { b: ClientBooking; onCancel: () =
       )}
 
       <div className="mt-auto flex flex-col items-center gap-4 px-5 pt-10">
+        {byMaster && canMove && (
+          <Link to={moveLink} className={buttonCls("primary", "lg", "self-stretch")}>
+            {t("pick_other_time")}
+          </Link>
+        )}
+        {upcoming && !moved && canMove && (
+          <Link to={moveLink} className={buttonCls("ghost")}>
+            {t("move_my_booking")}
+          </Link>
+        )}
         {upcoming && (
           <Button variant="ghost" className="text-danger" disabled={cancelling} onClick={onCancel}>
             {t("cancel_my_booking")}
           </Button>
         )}
-        <Link to={`/${b.master_slug}`} className={cancelled ? buttonCls("primary", "lg") : buttonCls("ghost")}>
+        <Link
+          to={`/${b.master_slug}`}
+          className={cancelled && !(byMaster && canMove) ? buttonCls("primary", "lg") : buttonCls("ghost")}
+        >
           {cancelled ? t("book_again") : t("to_master_page")}
         </Link>
       </div>
