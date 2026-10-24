@@ -15,12 +15,14 @@ import (
 	"kaikio/internal/middleware"
 	"kaikio/internal/models"
 	"kaikio/internal/schedule"
+	"kaikio/internal/storage"
 )
 
 // MasterHandler serves the master's own cabinet: profile, services,
 // schedule and bookings. Every route requires auth.
 type MasterHandler struct {
-	DB *pgxpool.Pool
+	DB     *pgxpool.Pool
+	Photos storage.Store
 }
 
 func NewMasterHandler(db *pgxpool.Pool) *MasterHandler {

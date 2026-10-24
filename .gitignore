@@ -168,3 +168,6 @@ vite.config.ts.timestamp-*
 
 # Turbo Repo
 .turbo
+
+# Uploaded photos when the API runs outside Docker (PHOTOS_DIR)
+backend/data/

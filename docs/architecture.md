@@ -38,6 +38,7 @@ Kaikio — монорепо из Go API, React-приложения и стат�
 - `internal/auth`, `internal/middleware` — bcrypt, правила пароля, JWT с версией токена, проверка токена.
 - `internal/ratelimit` — лимиты попыток входа, регистрации и восстановления (в памяти, [ADR 0007](adr/0007-account-security.md)).
 - `internal/mail` — письма через Resend: ссылка восстановления пароля, уведомление о смене email. Без ключа пишет в лог.
+- `internal/storage` — файлы (фото работ мастеров) за интерфейсом `Store`; сейчас `Disk` в `PHOTOS_DIR`, потом R2 ([ADR 0008](adr/0008-photo-storage.md)).
 - `internal/db` — подключение и простой раннер миграций (`schema_migrations`).
 
 ## Ключевые решения

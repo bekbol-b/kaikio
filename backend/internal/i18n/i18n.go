@@ -220,6 +220,26 @@ var messages = map[string]map[string]string{
 		"ru": "Эту запись нельзя перенести",
 		"en": "This booking can't be moved",
 	},
+	"photo_invalid": {
+		"ky": "Сүрөт ачылбай жатат: JPEG же PNG, жок дегенде 200×200 пиксел керек",
+		"ru": "Не получилось открыть фото: нужен JPEG или PNG от 200×200 пикселей",
+		"en": "Couldn't open the photo: it needs to be a JPEG or PNG of at least 200×200 pixels",
+	},
+	"photo_too_big": {
+		"ky": "Сүрөт өтө чоң, 8 МБдан ашпашы керек",
+		"ru": "Фото слишком большое, нужно до 8 МБ",
+		"en": "The photo is too big, the limit is 8 MB",
+	},
+	"photos_limit": {
+		"ky": "20 сүрөткө чейин жүктөсө болот. Жаңысын кошуу үчүн бирөөнү өчүрүңүз",
+		"ru": "Можно загрузить до 20 фото. Удалите одно, чтобы добавить новое",
+		"en": "You can upload up to 20 photos. Delete one to add a new one",
+	},
+	"photo_not_found": {
+		"ky": "Сүрөт табылган жок",
+		"ru": "Фото не найдено",
+		"en": "Photo not found",
+	},
 	"time_off_invalid": {
 		"ky": "Дем алыш мезгили туура эмес",
 		"ru": "Некорректный период отдыха",

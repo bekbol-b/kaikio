@@ -1,5 +1,7 @@
 location /api/ {
     proxy_pass http://app:8080;
+    # Photo uploads (the API itself allows 8 MB).
+    client_max_body_size 9m;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;

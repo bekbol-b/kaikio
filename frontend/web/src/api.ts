@@ -121,6 +121,14 @@ export interface Client {
   note: string;
 }
 
+/** A photo of the master's work; `url` is served by the API. */
+export interface Photo {
+  id: number;
+  url: string;
+  width: number;
+  height: number;
+}
+
 export interface PublicMaster {
   slug: string;
   display_name: string;
@@ -131,6 +139,7 @@ export interface PublicMaster {
   timezone: string;
   locale: Lang;
   services: Service[];
+  photos: Photo[];
 }
 
 /** A stretch of a day in minutes from midnight, [start, end). */
@@ -186,11 +195,17 @@ export function setToken(token: string | null) {
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { "X-Lang": i18n.language };
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  // A FormData body (a photo upload) sets its own multipart Content-Type.
+  const form = body instanceof FormData;
+  if (body !== undefined && !form) headers["Content-Type"] = "application/json";
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const res = await fetch(path, {
+    method,
+    headers,
+    body: body === undefined ? undefined : form ? body : JSON.stringify(body),
+  });
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -243,6 +258,15 @@ export const api = {
   moveBooking: (id: number, starts_at: string, message: string) =>
     request<Booking>("POST", `/api/master/bookings/${id}/move`, { starts_at, message }),
   createBooking: (b: ManualBookingInput) => request<Booking>("POST", "/api/master/bookings", b),
+
+  photos: () => request<Photo[]>("GET", "/api/master/photos"),
+  uploadPhoto: (photo: Blob) => {
+    const form = new FormData();
+    form.append("photo", photo, "photo.jpg");
+    return request<Photo>("POST", "/api/master/photos", form);
+  },
+  orderPhotos: (ids: number[]) => request<Photo[]>("PUT", "/api/master/photos/order", { ids }),
+  deletePhoto: (id: number) => request<void>("DELETE", `/api/master/photos/${id}`),
 
   clients: () => request<Client[]>("GET", "/api/master/clients"),
   client: (phone: string) =>

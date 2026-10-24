@@ -5,6 +5,7 @@ import { BottomBar, Button, Icon, Initial, HeaderTools } from "../../components/
 import { Logo } from "../../components/Logo";
 import { publicOrigin } from "../../hosts";
 import { fmtDuration, fmtMoney, fmtRelativeDay, ymd } from "../../time";
+import Gallery from "./Gallery";
 
 export default function MasterHome({
   master: m,
@@ -63,6 +64,8 @@ export default function MasterHome({
       </div>
 
       {m.bio && <p className="px-5 pt-5 text-[15px] leading-relaxed whitespace-pre-line text-body">{m.bio}</p>}
+
+      <Gallery photos={m.photos ?? []} name={m.display_name} />
 
       <section id="services" className="flex scroll-mt-4 flex-col gap-2 px-5 pt-7">
         <span className="mb-1 text-[13px] text-muted">{t("services_title")}</span>

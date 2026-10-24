@@ -15,11 +15,13 @@ import (
 	"kaikio/internal/i18n"
 	"kaikio/internal/models"
 	"kaikio/internal/schedule"
+	"kaikio/internal/storage"
 )
 
 // PublicHandler serves the client-facing booking page; no auth.
 type PublicHandler struct {
-	DB *pgxpool.Pool
+	DB     *pgxpool.Pool
+	Photos storage.Store
 }
 
 func NewPublicHandler(db *pgxpool.Pool) *PublicHandler {
@@ -36,6 +38,7 @@ type publicMaster struct {
 	Timezone    string           `json:"timezone"`
 	Locale      string           `json:"locale"`
 	Services    []models.Service `json:"services"`
+	Photos      []Photo          `json:"photos"`
 }
 
 func (h *PublicHandler) master(w http.ResponseWriter, r *http.Request) *models.Master {
@@ -75,9 +78,14 @@ func (h *PublicHandler) GetMaster(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, r, http.StatusInternalServerError, "internal")
 		return
 	}
+	photos, err := listPhotos(r.Context(), h.DB, m.ID)
+	if err != nil {
+		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		return
+	}
 	httpx.JSON(w, http.StatusOK, publicMaster{
 		Slug: m.Slug, DisplayName: m.DisplayName, Bio: m.Bio, Phone: m.Phone, Address: m.Address,
-		Instagram: m.Instagram, Timezone: m.Timezone, Locale: m.Locale, Services: services,
+		Instagram: m.Instagram, Timezone: m.Timezone, Locale: m.Locale, Services: services, Photos: photos,
 	})
 }
 

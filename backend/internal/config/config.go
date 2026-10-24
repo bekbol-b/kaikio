@@ -24,6 +24,9 @@ type Config struct {
 	// API fetches the app's index.html for booking pages with link previews.
 	PublicURL   string
 	WebIndexURL string
+
+	// PhotosDir is where uploaded photos are kept (a docker volume in compose).
+	PhotosDir string
 }
 
 func Load() Config {
@@ -41,6 +44,7 @@ func Load() Config {
 		MailReplyTo:  getEnv("MAIL_REPLY_TO", ""),
 		PublicURL:    getEnv("PUBLIC_URL", "https://kaikio.com"),
 		WebIndexURL:  getEnv("WEB_INDEX_URL", "http://frontend:81/index.html"),
+		PhotosDir:    getEnv("PHOTOS_DIR", "data/photos"),
 	}
 }
 
