@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, type Client } from "../../api";
-import { Chip, ErrorText, Icon, Initial, PageTitle, Spinner } from "../../components/ui";
+import { Chip, ErrorText, Icon, Initial, PageTitle, Spinner, EmptyState } from "../../components/ui";
 import { fmtDayMonth, fmtMoney } from "../../time";
 import { useMaster } from "./CabinetLayout";
 
@@ -77,9 +77,7 @@ export default function ClientsPage() {
       <div className="flex flex-col px-5 pt-3">
         {clients.isPending && <Spinner />}
         <ErrorText error={clients.error} />
-        {clients.isSuccess && all.length === 0 && (
-          <p className="py-10 text-center text-[15px] text-muted">{t("clients_empty")}</p>
-        )}
+        {clients.isSuccess && all.length === 0 && <EmptyState>{t("clients_empty")}</EmptyState>}
         {clients.isSuccess && all.length > 0 && list.length === 0 && (
           <p className="py-10 text-center text-[15px] text-muted">{t("nothing_found")}</p>
         )}

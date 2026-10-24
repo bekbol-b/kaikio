@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, setToken } from "../api";
-import { Button, ErrorText, Field, Input, LangSwitch, cx } from "../components/ui";
+import { Button, ErrorText, Field, Input, cx, HeaderTools } from "../components/ui";
 import { Logo } from "../components/Logo";
 import { publicOrigin } from "../hosts";
 
@@ -34,7 +34,7 @@ export default function LoginPage() {
     <div className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pb-10">
       <header className="flex items-center justify-between py-4">
         <Logo href={`${publicOrigin()}/pro`} pro />
-        <LangSwitch />
+        <HeaderTools />
       </header>
 
       <h1 className="display pt-10 text-[38px]">{mode === "login" ? t("login_title") : t("register_title")}</h1>

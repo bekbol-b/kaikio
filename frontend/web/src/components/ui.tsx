@@ -11,6 +11,7 @@ import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { LANGS } from "../i18n";
 import { getTheme, setTheme, type ThemeChoice } from "../theme";
+import { Bird } from "./Logo";
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
@@ -236,6 +237,70 @@ export function ThemeSwitch({ className }: { className?: string }) {
         </button>
       ))}
     </span>
+  );
+}
+
+/** Round button that cycles the theme: auto, light, dark. For headers. */
+export function ThemeButton() {
+  const { t } = useTranslation();
+  const [choice, setChoice] = useState<ThemeChoice>(getTheme);
+  const next: Record<ThemeChoice, ThemeChoice> = { system: "light", light: "dark", dark: "system" };
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        setTheme(next[choice]);
+        setChoice(next[choice]);
+      }}
+      aria-label={`${t("theme")}: ${t(`theme_${choice}`)}`}
+      title={`${t("theme")}: ${t(`theme_${choice}`)}`}
+      className="flex h-[38px] w-[38px] shrink-0 cursor-pointer items-center justify-center rounded-full bg-chip text-ink hover:bg-line"
+    >
+      <svg
+        aria-hidden="true"
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      >
+        {choice === "light" && (
+          <>
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
+          </>
+        )}
+        {choice === "dark" && <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />}
+        {choice === "system" && (
+          <>
+            <circle cx="12" cy="12" r="8" />
+            <path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" />
+          </>
+        )}
+      </svg>
+    </button>
+  );
+}
+
+/** Theme + language, the right side of every public header. */
+export function HeaderTools() {
+  return (
+    <div className="flex items-center gap-2">
+      <ThemeButton />
+      <LangSwitch />
+    </div>
+  );
+}
+
+/** Sleeping cuckoo with a line of text, for empty lists and "nothing here". */
+export function EmptyState({ children, size = 64 }: { children: ReactNode; size?: number }) {
+  return (
+    <div className="flex flex-col items-center gap-3 py-10 text-center">
+      <Bird size={size} mood="sleep" />
+      <p className="max-w-72 text-[15px] text-muted">{children}</p>
+    </div>
   );
 }
 

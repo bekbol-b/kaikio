@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, type Booking, type Schedule } from "../../api";
-import { Badge, ErrorText, Icon, PageTitle, Spinner, buttonCls, cx } from "../../components/ui";
+import { Badge, ErrorText, Icon, PageTitle, Spinner, buttonCls, cx, EmptyState } from "../../components/ui";
 import { fmtDuration, fmtMoney, fmtTime, fmtWeekdayDate, hhmm, isoWeekday, minuteOfDay, waNumber, ymd } from "../../time";
 import BookingSheet, { isCancelled, statusTone } from "./BookingSheet";
 import { NewBookingButton, useMaster, useNewBooking } from "./CabinetLayout";
@@ -102,7 +102,7 @@ export default function TodayPage() {
           <div className="flex flex-col px-5 pt-4">
             <ErrorText error={bookings.error} />
             {freeMin > 0 && <p className="pb-1 text-[13px] text-muted">{t("free_left", { time: fmtDuration(freeMin) })}</p>}
-            {rows.length === 0 && <p className="py-10 text-center text-[15px] text-muted">{t("today_empty")}</p>}
+            {rows.length === 0 && <EmptyState>{t("today_empty")}</EmptyState>}
             {rows.map((r) =>
               r.kind === "free" ? (
                 <div key={`free-${r.start}`} className="flex min-h-[60px] items-center gap-3.5 border-b border-line">

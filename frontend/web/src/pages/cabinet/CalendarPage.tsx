@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, type Booking } from "../../api";
-import { ErrorText, PageTitle, Spinner, cx } from "../../components/ui";
+import { ErrorText, PageTitle, Spinner, cx, EmptyState } from "../../components/ui";
 import { addDays, dayOfMonth, fmtMoney, fmtWeekdayDate, fmtWeekdayShort, ymd } from "../../time";
 import BookingSheet, { isCancelled } from "./BookingSheet";
 import { NewBookingButton, useMaster } from "./CabinetLayout";
@@ -83,7 +83,7 @@ export default function CalendarPage() {
       <div className="flex flex-col px-5 pt-1">
         {query.isPending && <Spinner />}
         <ErrorText error={query.error} />
-        {query.isSuccess && list.length === 0 && <p className="py-10 text-center text-[15px] text-muted">{t("day_empty")}</p>}
+        {query.isSuccess && list.length === 0 && <EmptyState>{t("day_empty")}</EmptyState>}
         {list.map((b) => (
           <BookingRow key={b.id} booking={b} tz={tz} onOpen={() => setOpen(b)} />
         ))}

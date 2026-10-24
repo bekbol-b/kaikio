@@ -2,7 +2,20 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, type Service, type ServiceInput } from "../../api";
-import { Badge, Button, ErrorText, Field, Input, PageTitle, Sheet, Spinner, Textarea, Toggle, cx } from "../../components/ui";
+import {
+  Badge,
+  Button,
+  ErrorText,
+  Field,
+  Input,
+  PageTitle,
+  Sheet,
+  Spinner,
+  Textarea,
+  Toggle,
+  cx,
+  EmptyState,
+} from "../../components/ui";
 import { fmtDuration, fmtMoney } from "../../time";
 
 const empty: ServiceInput = { name: "", description: "", price: 0, duration_min: 60, is_active: true, sort_order: 0 };
@@ -20,7 +33,7 @@ export default function ServicesPage() {
       <div className="flex flex-col gap-2 px-5 pt-5">
         {services.isPending && <Spinner />}
         <ErrorText error={services.error} />
-        {services.isSuccess && list.length === 0 && <p className="pb-2 text-[15px] text-muted">{t("no_services")}</p>}
+        {services.isSuccess && list.length === 0 && <EmptyState>{t("no_services")}</EmptyState>}
         {list.map((s) => (
           <button
             key={s.id}

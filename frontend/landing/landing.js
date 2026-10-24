@@ -202,6 +202,30 @@
   });
 
   apply(detect());
+
+  // Theme: auto -> light -> dark, shared with the booking pages.
+  var THEME = "kaikio_theme";
+  var NAMES = { ru: ["Тема", { system: "авто", light: "светлая", dark: "тёмная" }], ky: ["Тема", { system: "авто", light: "жарык", dark: "караңгы" }], en: ["Theme", { system: "auto", light: "light", dark: "dark" }] };
+  function getTheme() {
+    try { var t = localStorage.getItem(THEME); if (t === "light" || t === "dark") return t; } catch (e) {}
+    return "system";
+  }
+  function setTheme(mode) {
+    try { if (mode === "system") localStorage.removeItem(THEME); else localStorage.setItem(THEME, mode); } catch (e) {}
+    if (mode === "system") document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.setAttribute("data-theme", mode);
+    var n = NAMES[document.documentElement.lang] || NAMES.ru;
+    document.querySelectorAll(".theme-btn").forEach(function (b) {
+      b.setAttribute("data-mode", mode);
+      b.setAttribute("aria-label", n[0] + ": " + n[1][mode]);
+      b.title = n[0] + ": " + n[1][mode];
+    });
+  }
+  var NEXT = { system: "light", light: "dark", dark: "system" };
+  document.querySelectorAll(".theme-btn").forEach(function (b) {
+    b.addEventListener("click", function () { setTheme(NEXT[getTheme()]); });
+  });
+  setTheme(getTheme());
   var year = document.getElementById("year");
   if (year) year.textContent = new Date().getFullYear();
 })();

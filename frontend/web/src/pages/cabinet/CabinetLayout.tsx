@@ -3,7 +3,7 @@ import { Navigate, NavLink, Outlet, useOutletContext } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, ApiError, getToken, setToken, type Master } from "../../api";
-import { ErrorText, Icon, LangSwitch, Spinner, cx, type IconName } from "../../components/ui";
+import { ErrorText, Icon, Spinner, cx, type IconName, HeaderTools } from "../../components/ui";
 import { Logo } from "../../components/Logo";
 import ProfileForm from "../../components/ProfileForm";
 import NewBookingSheet, { type NewBookingPrefill } from "./NewBookingSheet";
@@ -90,7 +90,7 @@ function Onboarding() {
     <div className="mx-auto min-h-dvh max-w-md px-5 pb-12">
       <header className="flex items-center justify-between py-4">
         <Logo pro />
-        <LangSwitch />
+        <HeaderTools />
       </header>
       <h1 className="display pt-4 text-[34px]">{t("onboarding_title")}</h1>
       <p className="pt-2 pb-6 text-[15px] text-muted">{t("onboarding_hint")}</p>

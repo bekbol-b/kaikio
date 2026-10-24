@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, ApiError, type ClientBooking } from "../../api";
-import { Button, ErrorText, Icon, LangSwitch, Spinner, buttonCls } from "../../components/ui";
+import { Button, ErrorText, Icon, Spinner, buttonCls, HeaderTools } from "../../components/ui";
 import { Bird, Logo } from "../../components/Logo";
 import { publicOrigin } from "../../hosts";
 import { fmtMoney, fmtRelativeDay, fmtTime, fmtWeekdayDate, waNumber, ymd } from "../../time";
@@ -24,7 +24,7 @@ export default function DonePage() {
     <div className="mx-auto flex min-h-dvh max-w-md flex-col pb-10">
       <header className="flex items-center justify-between px-5 py-4">
         <Logo href={publicOrigin()} />
-        <LangSwitch />
+        <HeaderTools />
       </header>
       {booking.isPending && <Spinner />}
       {booking.error && (
