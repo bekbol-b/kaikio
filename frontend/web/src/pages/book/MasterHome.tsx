@@ -6,6 +6,8 @@ import { Logo } from "../../components/Logo";
 import { publicOrigin } from "../../hosts";
 import { fmtDuration, fmtMoney, fmtRelativeDay, ymd } from "../../time";
 import Gallery from "./Gallery";
+import Reviews from "./Reviews";
+import { fmtRating } from "../../components/Stars";
 
 export default function MasterHome({
   master: m,
@@ -41,6 +43,14 @@ export default function MasterHome({
 
       <div className="scroll-x no-scrollbar flex gap-2 overflow-x-auto px-5 pt-4">
         {first && <NextFree slug={m.slug} service={first} tz={m.timezone} />}
+        {m.rating.count > 0 && (
+          <a className="pill gap-1.5" href="#reviews">
+            <span aria-hidden="true" className="text-star">
+              ★
+            </span>
+            {fmtRating(m.rating.average)} · {t("reviews_n", { count: m.rating.count })}
+          </a>
+        )}
         {m.instagram && (
           <a className="pill" href={`https://instagram.com/${m.instagram}`} target="_blank" rel="noopener">
             Instagram
@@ -91,6 +101,8 @@ export default function MasterHome({
           </button>
         ))}
       </section>
+
+      <Reviews master={m} />
 
       <a
         href={`${publicOrigin()}/pro`}

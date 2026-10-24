@@ -97,6 +97,38 @@ export interface Booking {
   moved_from: string | null;
   /** The secret of the client's page /b/<token>; only in the cabinet. */
   client_token?: string;
+  /** Stars of the client's review of this visit, if they left one. */
+  review_rating: number | null;
+}
+
+/** A client's rating of one visit and the master's answer. */
+export interface Review {
+  id: number;
+  rating: number;
+  text: string;
+  /** Full name in the cabinet, "Айгерим К." on the public page. */
+  author: string;
+  /** Only in the cabinet. */
+  client_phone?: string;
+  service_name: string;
+  created_at: string;
+  reply: string;
+  replied_at: string | null;
+  /** Why the master hid the text, "" if shown. The public page then gets only stars, date and service. */
+  hidden_reason: HideReason | "";
+}
+
+export type HideReason = "rude" | "personal" | "off_topic";
+
+/** Every review counts, hidden ones too. */
+export interface RatingSummary {
+  average: number;
+  count: number;
+}
+
+export interface ReviewPage {
+  reviews: Review[];
+  more: boolean;
 }
 
 export interface ManualBookingInput {
@@ -140,6 +172,9 @@ export interface PublicMaster {
   locale: Lang;
   services: Service[];
   photos: Photo[];
+  rating: RatingSummary;
+  /** The newest few visible reviews. */
+  reviews: Review[];
 }
 
 /** A stretch of a day in minutes from midnight, [start, end). */
@@ -162,6 +197,9 @@ export interface ClientBooking extends Booking {
   master_phone: string;
   address: string;
   timezone: string;
+  review: Review | null;
+  /** The visit happened recently and has no review yet. */
+  can_review: boolean;
 }
 
 export class ApiError extends Error {
@@ -268,6 +306,10 @@ export const api = {
   orderPhotos: (ids: number[]) => request<Photo[]>("PUT", "/api/master/photos/order", { ids }),
   deletePhoto: (id: number) => request<void>("DELETE", `/api/master/photos/${id}`),
 
+  reviews: (before = 0) => request<ReviewPage & { rating: RatingSummary }>("GET", `/api/master/reviews?before=${before}`),
+  updateReview: (id: number, change: { reply?: string; hidden_reason?: HideReason | "" }) =>
+    request<Review>("PATCH", `/api/master/reviews/${id}`, change),
+
   clients: () => request<Client[]>("GET", "/api/master/clients"),
   client: (phone: string) =>
     request<{ client: Client; bookings: Booking[] }>("GET", `/api/master/clients/${encodeURIComponent(phone)}`),
@@ -287,6 +329,10 @@ export const api = {
   clientBooking: (token: string) => request<ClientBooking>("GET", `/api/public/bookings/${token}`),
   cancelClientBooking: (token: string) => request<ClientBooking>("POST", `/api/public/bookings/${token}/cancel`),
   acceptClientBooking: (token: string) => request<ClientBooking>("POST", `/api/public/bookings/${token}/accept`),
+  reviewClientBooking: (token: string, rating: number, text: string) =>
+    request<ClientBooking>("POST", `/api/public/bookings/${token}/review`, { rating, text }),
+  publicReviews: (slug: string, before = 0) =>
+    request<ReviewPage>("GET", `/api/public/masters/${encodeURIComponent(slug)}/reviews?before=${before}`),
   rescheduleClientBooking: (token: string, starts_at: string) =>
     request<ClientBooking>("POST", `/api/public/bookings/${token}/reschedule`, { starts_at }),
 };

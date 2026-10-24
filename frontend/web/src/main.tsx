@@ -18,6 +18,7 @@ import ServicesPage from "./pages/cabinet/ServicesPage";
 import ProfilePage from "./pages/cabinet/ProfilePage";
 import SchedulePage from "./pages/cabinet/SchedulePage";
 import PhotosPage from "./pages/cabinet/PhotosPage";
+import ReviewsPage from "./pages/cabinet/ReviewsPage";
 import SharePage from "./pages/cabinet/SharePage";
 import AccountPage from "./pages/cabinet/AccountPage";
 import BookPage from "./pages/book/BookPage";
@@ -63,6 +64,7 @@ createRoot(document.getElementById("root")!).render(
             <Route path="profile" element={<ProfilePage />} />
             <Route path="schedule" element={<SchedulePage />} />
             <Route path="photos" element={<PhotosPage />} />
+            <Route path="reviews" element={<ReviewsPage />} />
             <Route path="share" element={<SharePage />} />
             <Route path="account" element={<AccountPage />} />
           </Route>

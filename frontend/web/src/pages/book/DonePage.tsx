@@ -1,9 +1,10 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, ApiError, type ClientBooking } from "../../api";
-import { Button, ErrorText, Icon, Spinner, buttonCls, HeaderTools } from "../../components/ui";
+import { Button, ErrorText, Icon, Spinner, Textarea, buttonCls, HeaderTools } from "../../components/ui";
+import { ReviewCard, StarInput } from "../../components/Stars";
 import { Bird, Logo } from "../../components/Logo";
 import { publicOrigin } from "../../hosts";
 import { fmtMoney, fmtRelativeDay, fmtTime, fmtWeekdayDate, waNumber, ymd } from "../../time";
@@ -69,6 +70,7 @@ function Booking({
   const tz = b.timezone;
   const upcoming = b.status === "confirmed" && new Date(b.starts_at).getTime() > Date.now();
   const cancelled = b.status === "cancelled_client" || b.status === "cancelled_master";
+  const past = b.status === "completed" || (b.status === "confirmed" && new Date(b.ends_at).getTime() < Date.now());
   const when = `${fmtWeekdayDate(b.starts_at, tz)}, ${fmtTime(b.starts_at, tz)}`;
   const day = fmtRelativeDay(ymd(new Date(b.starts_at), tz), ymd(new Date(), tz));
   // The master moved it and waits for an answer, or cancelled it and the client may pick a new time.
@@ -77,15 +79,21 @@ function Booking({
   const canMove = b.service_id !== null && (upcoming || byMaster);
   const moveLink = `/${b.master_slug}?service=${b.service_id}&step=time&move=${b.cancel_token}`;
 
-  const title = moved
-    ? t("moved_by_master")
-    : byMaster
-      ? t("cancelled_by_master")
-      : cancelled
-        ? t("booking_cancelled")
-        : b.status === "confirmed"
-          ? t("booked_title")
-          : t(`status.${b.status}`);
+  const title = b.review
+    ? t("review_thanks")
+    : b.can_review
+      ? t("review_ask_title")
+      : past
+        ? t("visit_past")
+        : moved
+          ? t("moved_by_master")
+          : byMaster
+            ? t("cancelled_by_master")
+            : cancelled
+              ? t("booking_cancelled")
+              : b.status === "confirmed"
+                ? t("booked_title")
+                : t(`status.${b.status}`);
   const waText = t("wa_client_text", { service: b.service_name, when });
 
   return (
@@ -110,6 +118,8 @@ function Booking({
         {upcoming && !moved && (
           <p className="text-base text-body">{t("master_waits", { name: b.master_name, day, time: fmtTime(b.starts_at, tz) })}</p>
         )}
+        {b.can_review && <ReviewForm b={b} />}
+        {b.review && <ReviewCard review={b.review} tz={tz} master={b.master_name} className="rounded-2xl bg-surface p-4" />}
         {(moved || byMaster) && b.master_message && (
           <blockquote className="rounded-2xl bg-surface p-4 text-[15px] leading-relaxed text-body">
             «{b.master_message}» <span className="text-muted">— {b.master_name}</span>
@@ -192,12 +202,54 @@ function Booking({
         )}
         <Link
           to={`/${b.master_slug}`}
-          className={cancelled && !(byMaster && canMove) ? buttonCls("primary", "lg") : buttonCls("ghost")}
+          className={
+            (cancelled && !(byMaster && canMove)) || past ? buttonCls("primary", "lg", "self-stretch") : buttonCls("ghost")
+          }
         >
-          {cancelled ? t("book_again") : t("to_master_page")}
+          {cancelled || past ? t("book_again") : t("to_master_page")}
         </Link>
       </div>
     </>
+  );
+}
+
+/** Stars and a few words about the visit; the text is optional. */
+function ReviewForm({ b }: { b: ClientBooking }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const [rating, setRating] = useState(0);
+  const [text, setText] = useState("");
+  const send = useMutation({
+    mutationFn: () => api.reviewClientBooking(b.cancel_token, rating, text),
+    onSuccess: (next) => qc.setQueryData(["client-booking", b.cancel_token], next),
+  });
+  return (
+    <form
+      className="flex flex-col gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (rating) send.mutate();
+      }}
+    >
+      <p className="text-base text-body">{t("review_ask_text", { name: b.master_name })}</p>
+      <StarInput value={rating} onChange={setRating} />
+      {rating > 0 && (
+        <>
+          <Textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            maxLength={1000}
+            rows={3}
+            placeholder={t("review_placeholder")}
+            aria-label={t("review_text")}
+          />
+          <Button size="lg" type="submit" disabled={send.isPending}>
+            {t("review_send")}
+          </Button>
+        </>
+      )}
+      <ErrorText error={send.error} />
+    </form>
   );
 }
 
