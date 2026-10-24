@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import QRCode from "qrcode";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Button, IconButton, RowLink, buttonCls, canGoBack } from "../../components/ui";
 import { publicURL, shortURL } from "../../hosts";
 import { useMaster } from "./CabinetLayout";
 import { markShared } from "./SetupCard";
+import { brandedQR } from "./qr";
 
 export default function SharePage() {
   const { t } = useTranslation();
@@ -21,7 +21,7 @@ export default function SharePage() {
   }, []);
 
   useEffect(() => {
-    qrWithBird(url)
+    brandedQR(url)
       .then(setQr)
       .catch(() => setQr(null));
   }, [url]);
@@ -88,37 +88,4 @@ export default function SharePage() {
       </section>
     </div>
   );
-}
-
-// The cuckoo in the middle of the QR code. Level H survives the covered
-// centre (up to ~30% of the code can be missing).
-const BIRD_SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="10 0 112 112"><path d="M50 27 Q49 11 64 7 Q61 19 60 26 Z" fill="#151515"/>' +
-  '<circle cx="56" cy="64" r="40" fill="#151515"/><path d="M91 46 L114 54 L91 62 Z" fill="#FFE14D" stroke="#FFE14D" stroke-width="2.5" stroke-linejoin="round"/>' +
-  '<circle cx="75" cy="47" r="8.5" fill="#fff"/><circle cx="77.8" cy="46.5" r="4.3" fill="#151515"/>' +
-  '<path d="M56 64 L49.01 90.08 A27 27 0 0 1 29.92 57.01 Z" fill="#FFE14D"/></svg>';
-
-async function qrWithBird(text: string): Promise<string> {
-  const size = 720;
-  const canvas = document.createElement("canvas");
-  await QRCode.toCanvas(canvas, text, {
-    width: size,
-    margin: 2,
-    errorCorrectionLevel: "H",
-    color: { dark: "#151515", light: "#ffffff" },
-  });
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return canvas.toDataURL("image/png");
-  const img = new Image();
-  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(BIRD_SVG);
-  await img.decode();
-  const box = size * 0.22;
-  const x = (size - box) / 2;
-  ctx.fillStyle = "#ffffff";
-  ctx.beginPath();
-  ctx.roundRect(x, x, box, box, box * 0.22);
-  ctx.fill();
-  const pad = box * 0.12;
-  ctx.drawImage(img, x + pad, x + pad, box - 2 * pad, box - 2 * pad);
-  return canvas.toDataURL("image/png");
 }
