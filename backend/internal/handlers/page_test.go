@@ -1,8 +1,10 @@
 package handlers
 
 import (
+	"context"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -22,14 +24,14 @@ func appShell(t *testing.T) string {
 
 func TestWithPreview(t *testing.T) {
 	m := &models.Master{Slug: "aiza-nails", DisplayName: `Айза "Nails"`, Locale: "ky"}
-	services := []models.Service{{Name: "Маникюр", Price: 800}, {Name: "Педикюр", Price: 1000}}
+	services := []models.Service{{Name: "Маникюр", Price: 800}, {Name: "Педикюр", Price: 1500}}
 	out := withPreview(appShell(t), preview(m, services, "https://kaikio.com"))
 
 	for _, want := range []string{
 		`<html lang="ky"`,
 		`<title>Айза &#34;Nails&#34; — онлайн жазылуу</title>`,
 		`<meta property="og:title" content="Айза &#34;Nails&#34; — онлайн жазылуу" />`,
-		`<meta property="og:description" content="Маникюр 800 сом · Педикюр 1000 сом" />`,
+		"<meta property=\"og:description\" content=\"Маникюр 800\u00a0сом · Педикюр 1\u00a0500\u00a0сом\" />",
 		`<meta property="og:url" content="https://kaikio.com/aiza-nails" />`,
 		`<meta property="og:image" content="https://kaikio.com/og.png" />`,
 		`<div id="root"></div>`,
@@ -54,7 +56,7 @@ func TestPreviewDescription(t *testing.T) {
 		want string
 	}{
 		{"bio wins", models.Master{Bio: "Ногти  и\nброви", Locale: "ru"}, services, "Ногти и брови"},
-		{"first three services", models.Master{Locale: "en"}, services, "A 1 som · B 2 som · C 3 som · …"},
+		{"first three services", models.Master{Locale: "en"}, services, "A 1\u00a0som · B 2\u00a0som · C 3\u00a0som · …"},
 		{"address when nothing else", models.Master{Address: "Бишкек, Киевская 1", Locale: "ru"}, nil, "Бишкек, Киевская 1"},
 		{"long bio is cut", models.Master{Bio: strings.Repeat("я", 300), Locale: "ru"}, nil, strings.Repeat("я", 199) + "…"},
 	}
@@ -96,5 +98,57 @@ func TestMasterPage(t *testing.T) {
 	m.do("PUT", "/api/master", map[string]any{"slug": "aiza-nails", "display_name": "Aiza", "is_published": false}, http.StatusOK, nil)
 	if code, _ := get("aiza-nails"); code != 404 {
 		t.Fatalf("hidden page: %d", code)
+	}
+}
+
+func TestMoney(t *testing.T) {
+	for n, want := range map[int]string{0: "0", 800: "800", 1500: "1\u00a0500", 25000: "25\u00a0000", 1234567: "1\u00a0234\u00a0567"} {
+		if got := money(n); got != want {
+			t.Errorf("money(%d) = %q, want %q", n, got, want)
+		}
+	}
+}
+
+// After a deploy the shell must change at once: the old one points to
+// asset files the new frontend no longer has.
+func TestCachedShell(t *testing.T) {
+	version, fetches := "v1", 0
+	var down bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if down {
+			http.Error(w, "down", http.StatusBadGateway)
+			return
+		}
+		fetches++
+		w.Header().Set("ETag", `"`+version+`"`)
+		if r.Header.Get("If-None-Match") == `"`+version+`"` {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		io.WriteString(w, "<html>"+version+"</html>")
+	}))
+	defer srv.Close()
+	shell := CachedShell(srv.URL)
+	get := func() string {
+		s, err := shell(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+
+	if get() != "<html>v1</html>" || get() != "<html>v1</html>" {
+		t.Fatal("first version")
+	}
+	version = "v2"
+	if s := get(); s != "<html>v2</html>" {
+		t.Fatalf("after deploy: %q", s)
+	}
+	down = true
+	if s := get(); s != "<html>v2</html>" {
+		t.Fatalf("frontend down: %q", s)
+	}
+	if fetches != 3 {
+		t.Fatalf("%d fetches", fetches)
 	}
 }

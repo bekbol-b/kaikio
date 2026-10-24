@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -93,7 +94,7 @@ func preview(m *models.Master, services []models.Service, publicURL string) page
 				parts = append(parts, "…")
 				break
 			}
-			parts = append(parts, fmt.Sprintf("%s %d %s", s.Name, s.Price, t.som))
+			parts = append(parts, s.Name+" "+money(s.Price)+"\u00a0"+t.som)
 		}
 		desc = strings.Join(parts, " · ")
 	}
@@ -106,6 +107,16 @@ func preview(m *models.Master, services []models.Service, publicURL string) page
 		Description: truncate(desc, 200),
 		URL:         publicURL + "/" + m.Slug,
 	}
+}
+
+// money groups thousands with a no-break space, like fmtMoney on the page:
+// 1500 -> "1 500".
+func money(n int) string {
+	d := strconv.Itoa(n)
+	for i := len(d) - 3; i > 0; i -= 3 {
+		d = d[:i] + "\u00a0" + d[i:]
+	}
+	return d
 }
 
 func truncate(s string, n int) string {
@@ -138,42 +149,50 @@ func withPreview(shell string, p pagePreview) string {
 }
 
 // CachedShell fetches the app's index.html from url (the frontend
-// container) and keeps it for ttl, so a new frontend build shows up within
-// ttl and the page still works for a while if the frontend restarts.
-func CachedShell(url string, ttl time.Duration) func(ctx context.Context) (string, error) {
+// container). Each call revalidates with If-None-Match, which is cheap on
+// the local network: right after a deploy the new index.html points to new
+// asset files, and an old copy would load scripts that no longer exist.
+// If the frontend doesn't answer, the last copy is used.
+func CachedShell(url string) func(ctx context.Context) (string, error) {
 	var (
-		mu      sync.Mutex
-		body    string
-		fetched time.Time
+		mu   sync.Mutex
+		body string
+		etag string
 	)
-	client := &http.Client{Timeout: 5 * time.Second}
+	client := &http.Client{Timeout: 3 * time.Second}
 	return func(ctx context.Context) (string, error) {
 		mu.Lock()
 		defer mu.Unlock()
-		if body != "" && time.Since(fetched) < ttl {
-			return body, nil
-		}
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 		if err != nil {
 			return "", err
 		}
-		resp, err := client.Do(req)
-		if err == nil && resp.StatusCode != http.StatusOK {
-			resp.Body.Close()
-			err = fmt.Errorf("GET %s: %s", url, resp.Status)
+		if etag != "" {
+			req.Header.Set("If-None-Match", etag)
 		}
+		resp, err := client.Do(req)
 		if err != nil {
 			if body != "" {
-				return body, nil // a stale shell beats no page
+				return body, nil
 			}
 			return "", err
 		}
 		defer resp.Body.Close()
-		b, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-		if err != nil {
-			return "", err
+		switch resp.StatusCode {
+		case http.StatusNotModified:
+			return body, nil
+		case http.StatusOK:
+			b, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+			if err != nil {
+				return "", err
+			}
+			body, etag = string(b), resp.Header.Get("ETag")
+			return body, nil
+		default:
+			if body != "" {
+				return body, nil
+			}
+			return "", fmt.Errorf("GET %s: %s", url, resp.Status)
 		}
-		body, fetched = string(b), time.Now()
-		return body, nil
 	}
 }

@@ -25,7 +25,7 @@ Kaikio — монорепо из Go API, React-приложения и стат�
 | --- | --- | --- |
 | Лендинг | `frontend/landing/` | Статичный HTML на kaikio.com |
 | Веб-приложение | `frontend/web/` | React + Vite + TS. Один бандл на два хоста: кабинет мастера на app.kaikio.com и страницы записи `kaikio.com/<slug>`, `kaikio.com/b/<token>`. Service worker (PWA) регистрируется только на app.kaikio.com |
-| nginx | `frontend/nginx.conf` | Раздаёт статику, решает, какой путь куда, проксирует `/api`. Страницу мастера `/<slug>` берёт у API (`/api/public/pages/{slug}`): это `index.html` приложения с превью ссылки (og-теги) мастера. API берёт `index.html` у nginx (`WEB_INDEX_URL`, кэш на минуту); если API недоступен, nginx отдаёт обычный `index.html` |
+| nginx | `frontend/nginx.conf` | Раздаёт статику, решает, какой путь куда, проксирует `/api`. Страницу мастера `/<slug>` берёт у API (`/api/public/pages/{slug}`): это `index.html` приложения с превью ссылки (og-теги) мастера. API берёт `index.html` у nginx (`WEB_INDEX_URL`, на каждый запрос проверяет ETag, так что новая сборка видна сразу); если API недоступен, nginx отдаёт обычный `index.html` |
 | API | `backend/` | REST + JSON. JWT для мастеров, публичные эндпоинты для клиентов без входа |
 | База | PostgreSQL 16 | Схема в `backend/migrations`, применяется при старте API |
 

@@ -33,7 +33,7 @@ func main() {
 	authHandler := handlers.NewAuthHandler(pool, cfg.JWTSecret)
 	master := handlers.NewMasterHandler(pool)
 	public := handlers.NewPublicHandler(pool)
-	page := handlers.NewPageHandler(pool, handlers.CachedShell(cfg.WebIndexURL, time.Minute), cfg.PublicURL)
+	page := handlers.NewPageHandler(pool, handlers.CachedShell(cfg.WebIndexURL), cfg.PublicURL)
 	requireAuth := middleware.RequireAuth(cfg.JWTSecret)
 	authed := func(h http.HandlerFunc) http.Handler { return requireAuth(h) }
 
