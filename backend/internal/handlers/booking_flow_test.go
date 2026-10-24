@@ -52,6 +52,21 @@ func (b mailbox) next(t *testing.T) mail.Message {
 
 func testServerWithMail(t *testing.T) (*httptest.Server, mailbox) {
 	t.Helper()
+	env := newTestEnv(t)
+	return env.srv, env.box
+}
+
+// testEnv is a test server with what the tests look into: sent mail, Telegram
+// messages and the notifier.
+type testEnv struct {
+	srv    *httptest.Server
+	box    mailbox
+	bot    *fakeBot
+	notify *Notifier
+}
+
+func newTestEnv(t *testing.T) *testEnv {
+	t.Helper()
 	dsn := os.Getenv("KAIKIO_TEST_DATABASE_URL")
 	if dsn == "" {
 		t.Skip("KAIKIO_TEST_DATABASE_URL not set")
@@ -77,6 +92,10 @@ func testServerWithMail(t *testing.T) (*httptest.Server, mailbox) {
 	master.Photos = photos
 	public := NewPublicHandler(pool)
 	public.Photos = photos
+	bot := &fakeBot{}
+	notify := &Notifier{DB: pool, Bot: bot, BotName: "kaikio_test_bot", PublicURL: "https://kaikio.com", AppURL: "https://app.kaikio.com"}
+	master.Notify = notify
+	public.Notify = notify
 	shell := appShell(t)
 	page := NewPageHandler(pool, func(context.Context) (string, error) { return shell, nil }, "https://kaikio.com")
 	authed := func(h http.HandlerFunc) http.Handler { return middleware.RequireAuth(secret, pool)(h) }
@@ -108,6 +127,9 @@ func testServerWithMail(t *testing.T) (*httptest.Server, mailbox) {
 	mux.Handle("POST /api/master/bookings/{id}/move", authed(master.MoveBooking))
 	mux.Handle("GET /api/master/reviews", authed(master.ListReviews))
 	mux.Handle("PATCH /api/master/reviews/{id}", authed(master.UpdateReview))
+	mux.Handle("GET /api/master/telegram", authed(master.GetTelegram))
+	mux.Handle("POST /api/master/telegram/link", authed(master.LinkTelegram))
+	mux.Handle("DELETE /api/master/telegram", authed(master.UnlinkTelegram))
 	mux.Handle("GET /api/master/clients", authed(master.ListClients))
 	mux.Handle("GET /api/master/clients/{phone}", authed(master.GetClient))
 	mux.Handle("PUT /api/master/clients/{phone}/note", authed(master.PutClientNote))
@@ -121,7 +143,7 @@ func testServerWithMail(t *testing.T) (*httptest.Server, mailbox) {
 
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return srv, box
+	return &testEnv{srv: srv, box: box, bot: bot, notify: notify}
 }
 
 type client struct {

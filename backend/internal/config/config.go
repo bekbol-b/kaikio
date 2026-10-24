@@ -27,6 +27,9 @@ type Config struct {
 
 	// PhotosDir is where uploaded photos are kept (a docker volume in compose).
 	PhotosDir string
+
+	// TelegramBotToken is from @BotFather; without it notifications go to the log.
+	TelegramBotToken string
 }
 
 func Load() Config {
@@ -45,6 +48,8 @@ func Load() Config {
 		PublicURL:    getEnv("PUBLIC_URL", "https://kaikio.com"),
 		WebIndexURL:  getEnv("WEB_INDEX_URL", "http://frontend:81/index.html"),
 		PhotosDir:    getEnv("PHOTOS_DIR", "data/photos"),
+
+		TelegramBotToken: getEnv("TELEGRAM_BOT_TOKEN", ""),
 	}
 }
 

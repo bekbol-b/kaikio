@@ -13,6 +13,7 @@ import (
 	"kaikio/internal/mail"
 	"kaikio/internal/middleware"
 	"kaikio/internal/storage"
+	"kaikio/internal/telegram"
 )
 
 func main() {
@@ -39,12 +40,31 @@ func main() {
 		log.Println("RESEND_API_KEY not set: emails are written to the log instead of being sent")
 	}
 
+	// Telegram runs for the life of the process: polling for messages to the
+	// bot and sending reminders.
+	notify := &handlers.Notifier{DB: pool, Bot: telegram.Log{}, PublicURL: cfg.PublicURL, AppURL: cfg.AppURL}
+	if cfg.TelegramBotToken != "" {
+		bot := telegram.Client{Token: cfg.TelegramBotToken}
+		if name, err := bot.Username(ctx); err != nil {
+			log.Printf("telegram bot not started: %v", err)
+		} else {
+			notify.Bot, notify.BotName = bot, name
+			go bot.Poll(context.Background(), notify.HandleUpdate)
+			log.Printf("telegram bot @%s started", name)
+		}
+	} else {
+		log.Println("TELEGRAM_BOT_TOKEN not set: Telegram messages are written to the log instead of being sent")
+	}
+	go notify.Reminders(context.Background())
+
 	authHandler := handlers.NewAuthHandler(pool, cfg.JWTSecret, sender, cfg.AppURL)
 	photos := storage.Disk{Dir: cfg.PhotosDir}
 	master := handlers.NewMasterHandler(pool)
 	master.Photos = photos
+	master.Notify = notify
 	public := handlers.NewPublicHandler(pool)
 	public.Photos = photos
+	public.Notify = notify
 	page := handlers.NewPageHandler(pool, handlers.CachedShell(cfg.WebIndexURL), cfg.PublicURL)
 	requireAuth := middleware.RequireAuth(cfg.JWTSecret, pool)
 	authed := func(h http.HandlerFunc) http.Handler { return requireAuth(h) }
@@ -84,6 +104,9 @@ func main() {
 	mux.Handle("DELETE /api/master/photos/{id}", authed(master.DeletePhoto))
 	mux.Handle("GET /api/master/reviews", authed(master.ListReviews))
 	mux.Handle("PATCH /api/master/reviews/{id}", authed(master.UpdateReview))
+	mux.Handle("GET /api/master/telegram", authed(master.GetTelegram))
+	mux.Handle("POST /api/master/telegram/link", authed(master.LinkTelegram))
+	mux.Handle("DELETE /api/master/telegram", authed(master.UnlinkTelegram))
 	mux.Handle("GET /api/master/clients", authed(master.ListClients))
 	mux.Handle("GET /api/master/clients/{phone}", authed(master.GetClient))
 	mux.Handle("PUT /api/master/clients/{phone}/note", authed(master.PutClientNote))

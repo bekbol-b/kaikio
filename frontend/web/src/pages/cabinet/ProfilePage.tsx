@@ -1,7 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, type Schedule } from "../../api";
-import { Button, LangSwitch, PageTitle, RowLink, ThemeSwitch } from "../../components/ui";
+import { Button, LangSwitch, buttonCls, PageTitle, RowLink, ThemeSwitch } from "../../components/ui";
 import ProfileForm from "../../components/ProfileForm";
 import { fmtRating } from "../../components/Stars";
 import { publicURL, shortURL } from "../../hosts";
@@ -65,6 +65,7 @@ export default function ProfilePage() {
                 : t("reviews_none")
           }
         />
+        <TelegramRow />
         <RowLink to="/account" title={t("account_security")} sub={me.data?.email ?? ""} />
         <div className="flex min-h-14 items-center justify-between rounded-[14px] bg-surface px-4">
           <span className="text-[15px]">{t("app_language")}</span>
@@ -86,6 +87,44 @@ export default function ProfilePage() {
           {t("logout")}
         </Button>
       </div>
+    </div>
+  );
+}
+
+/** Connects the master's Telegram chat for new bookings, cancellations and moves. */
+function TelegramRow() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const status = useQuery({ queryKey: ["telegram"], queryFn: api.telegram });
+  const off = status.data?.bot !== "" && status.data?.connected === false;
+  // The one-time link is made ahead so that tapping opens Telegram straight away.
+  const link = useQuery({ queryKey: ["telegram-link"], queryFn: api.linkTelegram, enabled: off, staleTime: Infinity });
+  const unlink = useMutation({
+    mutationFn: api.unlinkTelegram,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["telegram"] });
+      qc.removeQueries({ queryKey: ["telegram-link"] });
+    },
+  });
+  if (!status.data?.bot) return null;
+  const on = status.data.connected;
+  return (
+    <div className="flex min-h-14 items-center gap-3 rounded-[14px] bg-surface px-4 py-3">
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="text-[15px]">{t("tg_title")}</span>
+        <span className="text-[13px] text-muted">{on ? t("tg_connected") : t("tg_off")}</span>
+      </span>
+      {on ? (
+        <Button size="sm" variant="secondary" disabled={unlink.isPending} onClick={() => unlink.mutate()}>
+          {t("tg_disconnect")}
+        </Button>
+      ) : (
+        link.data && (
+          <a className={buttonCls("primary", "sm")} href={link.data.url} target="_blank" rel="noopener">
+            {t("tg_connect")}
+          </a>
+        )
+      )}
     </div>
   );
 }

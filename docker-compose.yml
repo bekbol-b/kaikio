@@ -38,6 +38,7 @@ services:
       MAIL_FROM: ${MAIL_FROM:-Kaikio <noreply@kaikio.com>}
       MAIL_REPLY_TO: ${MAIL_REPLY_TO:-}
       PHOTOS_DIR: /data/photos
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
     ports:
       - "${APP_PORT:-8080}:8080"
     volumes:
