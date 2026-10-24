@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kaikio</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="card">
+    <h1>Kaikio</h1>
+
+    <section id="auth-view" hidden>
+      <div class="tabs">
+        <button type="button" class="tab active" data-mode="login">Вход</button>
+        <button type="button" class="tab" data-mode="register">Регистрация</button>
+      </div>
+      <form id="auth-form">
+        <label>Email
+          <input type="email" name="email" autocomplete="email" required>
+        </label>
+        <label>Пароль
+          <input type="password" name="password" autocomplete="current-password" minlength="8" required>
+        </label>
+        <button type="submit" id="submit-btn">Войти</button>
+        <p id="error" class="error" hidden></p>
+      </form>
+    </section>
+
+    <section id="profile-view" hidden>
+      <p class="muted">Вы вошли как</p>
+      <p id="profile-email" class="email"></p>
+      <p class="muted">Аккаунт создан <span id="profile-created"></span></p>
+      <button type="button" id="logout-btn" class="secondary">Выйти</button>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

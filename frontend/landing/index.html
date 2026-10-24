@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kaikio</title>
+  <meta name="description" content="Kaikio — простой и надёжный сервис с личным кабинетом.">
+  <link rel="stylesheet" href="/landing.css">
+</head>
+<body>
+  <header class="nav">
+    <a href="/" class="logo">Kaikio</a>
+    <nav>
+      <a href="#features">Возможности</a>
+      <a href="#" class="btn btn-small js-app-link" data-path="/">Войти</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1>Kaikio</h1>
+      <p class="lead">Простой и надёжный сервис. Создайте аккаунт за минуту и начните работать.</p>
+      <div class="actions">
+        <a href="#" class="btn js-app-link" data-path="/?mode=register">Начать бесплатно</a>
+        <a href="#features" class="btn btn-ghost">Узнать больше</a>
+      </div>
+    </section>
+
+    <section id="features" class="features">
+      <article>
+        <div class="icon">⚡</div>
+        <h3>Быстро</h3>
+        <p>Регистрация и вход за пару секунд, без лишних шагов.</p>
+      </article>
+      <article>
+        <div class="icon">🔒</div>
+        <h3>Безопасно</h3>
+        <p>Пароли хранятся в виде bcrypt-хэшей, доступ защищён JWT-токенами.</p>
+      </article>
+      <article>
+        <div class="icon">🌍</div>
+        <h3>Доступно везде</h3>
+        <p>Работает в любом браузере, на компьютере и на телефоне.</p>
+      </article>
+    </section>
+
+    <section class="cta">
+      <h2>Готовы попробовать?</h2>
+      <a href="#" class="btn js-app-link" data-path="/?mode=register">Создать аккаунт</a>
+    </section>
+  </main>
+
+  <footer>© <span id="year"></span> Kaikio</footer>
+
+  <script>
+    // On kaikio.com the app lives on app.kaikio.com; locally it is served on port 3001.
+    const appOrigin = location.hostname.endsWith("kaikio.com")
+      ? "https://app.kaikio.com"
+      : `${location.protocol}//${location.hostname}:3001`;
+    document.querySelectorAll(".js-app-link").forEach((a) => (a.href = appOrigin + a.dataset.path));
+    document.getElementById("year").textContent = new Date().getFullYear();
+  </script>
+</body>
+</html>
