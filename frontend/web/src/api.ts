@@ -1,4 +1,5 @@
 import i18n from "./i18n";
+import type { AboutBlock, Blocks, ServiceBlock } from "./blocks";
 
 // Types mirror the Go API in backend/internal/models.
 
@@ -16,6 +17,7 @@ export interface Master {
   slug: string;
   display_name: string;
   bio: string;
+  about: Blocks<AboutBlock>;
   phone: string;
   address: string;
   instagram: string;
@@ -30,12 +32,13 @@ export interface Master {
 export type MasterInput = Pick<
   Master,
   "slug" | "display_name" | "bio" | "phone" | "address" | "instagram" | "locale" | "slot_step_min" | "is_published"
->;
+> & { about?: Blocks<AboutBlock> };
 
 export interface Service {
   id: number;
   name: string;
   description: string;
+  details: Blocks<ServiceBlock>;
   price: number;
   duration_min: number;
   is_active: boolean;
@@ -165,6 +168,7 @@ export interface PublicMaster {
   slug: string;
   display_name: string;
   bio: string;
+  about: Blocks<AboutBlock>;
   phone: string;
   address: string;
   instagram: string;

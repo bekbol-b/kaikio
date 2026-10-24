@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { ABOUT_BLOCKS, MAX_BLOCK } from "../blocks";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, type Lang, type Master, type MasterInput } from "../api";
@@ -62,6 +63,7 @@ export default function ProfileForm({ master }: { master: Master | null }) {
     phone: localPhone(master?.phone ?? ""),
     address: master?.address ?? "",
     bio: master?.bio ?? "",
+    about: master?.about ?? {},
     instagram: master?.instagram ?? "",
     locale: master?.locale ?? (i18n.language as Lang),
     slot_step_min: master?.slot_step_min ?? 15,
@@ -139,6 +141,17 @@ export default function ProfileForm({ master }: { master: Master | null }) {
           <Field label={t("bio")} hint={t("bio_hint")}>
             <Textarea rows={3} maxLength={1000} value={form.bio} onChange={(e) => set("bio", e.target.value)} />
           </Field>
+          {ABOUT_BLOCKS.map((k) => (
+            <Field key={k} label={t(`block.${k}`)}>
+              <Textarea
+                rows={2}
+                maxLength={MAX_BLOCK}
+                placeholder={t(`block_ph.${k}`)}
+                value={form.about?.[k] ?? ""}
+                onChange={(e) => set("about", { ...form.about, [k]: e.target.value })}
+              />
+            </Field>
+          ))}
           <div className="grid grid-cols-2 gap-3">
             <Field label={t("locale")}>
               <Select value={form.locale} onChange={(e) => set("locale", e.target.value as Lang)}>

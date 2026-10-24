@@ -3,20 +3,22 @@ package models
 import "time"
 
 type Master struct {
-	ID                 int64  `json:"id"`
-	UserID             int64  `json:"-"`
-	Slug               string `json:"slug"`
-	DisplayName        string `json:"display_name"`
-	Bio                string `json:"bio"`
-	Phone              string `json:"phone"`
-	Address            string `json:"address"`
-	Timezone           string `json:"timezone"`
-	Locale             string `json:"locale"`
-	SlotStepMin        int    `json:"slot_step_min"`
-	BookingHorizonDays int    `json:"booking_horizon_days"`
-	MinNoticeMin       int    `json:"min_notice_min"`
-	IsPublished        bool   `json:"is_published"`
-	Instagram          string `json:"instagram"`
+	ID          int64  `json:"id"`
+	UserID      int64  `json:"-"`
+	Slug        string `json:"slug"`
+	DisplayName string `json:"display_name"`
+	Bio         string `json:"bio"`
+	// About holds the optional "about" blocks: experience, education, materials.
+	About              map[string]string `json:"about"`
+	Phone              string            `json:"phone"`
+	Address            string            `json:"address"`
+	Timezone           string            `json:"timezone"`
+	Locale             string            `json:"locale"`
+	SlotStepMin        int               `json:"slot_step_min"`
+	BookingHorizonDays int               `json:"booking_horizon_days"`
+	MinNoticeMin       int               `json:"min_notice_min"`
+	IsPublished        bool              `json:"is_published"`
+	Instagram          string            `json:"instagram"`
 	// The schedule template and shift cycle come with GET /api/master/schedule.
 	ScheduleTemplate string     `json:"-"`
 	CycleOn          *int       `json:"-"`
@@ -31,10 +33,13 @@ type Service struct {
 	MasterID    int64  `json:"-"`
 	Name        string `json:"name"`
 	Description string `json:"description"`
-	Price       int    `json:"price"`
-	DurationMin int    `json:"duration_min"`
-	IsActive    bool   `json:"is_active"`
-	SortOrder   int    `json:"sort_order"`
+	// Details holds the optional description blocks: includes, for_whom,
+	// lasts, prepare, aftercare.
+	Details     map[string]string `json:"details"`
+	Price       int               `json:"price"`
+	DurationMin int               `json:"duration_min"`
+	IsActive    bool              `json:"is_active"`
+	SortOrder   int               `json:"sort_order"`
 }
 
 // WorkingHours is one weekly interval; times are "HH:MM" in the master's timezone.

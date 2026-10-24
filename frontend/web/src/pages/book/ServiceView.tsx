@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { PublicMaster, Service } from "../../api";
 import { BottomBar, Button, IconButton } from "../../components/ui";
 import { fmtDuration, fmtMoney } from "../../time";
+import { SERVICE_BLOCKS } from "../../blocks";
 
 // A service opened full screen. Without photos the top is a yellow block;
 // the photo carousel and reviews come in the next stage.
@@ -37,6 +38,16 @@ export default function ServiceView({
           <span className="text-[13px] text-muted">{t("description")}</span>
           <p className="text-base leading-relaxed whitespace-pre-line">{s.description}</p>
         </section>
+      )}
+
+      {SERVICE_BLOCKS.map(
+        (k) =>
+          s.details?.[k] && (
+            <section key={k} className="flex flex-col gap-2 px-5 pt-7">
+              <h2 className="text-[13px] font-normal text-muted">{t(`block.${k}`)}</h2>
+              <p className="text-base leading-relaxed whitespace-pre-line">{s.details[k]}</p>
+            </section>
+          ),
       )}
 
       {m.address && (

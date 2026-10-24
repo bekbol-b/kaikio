@@ -111,6 +111,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	mux.HandleFunc("POST /api/password/reset", authH.ResetPassword)
 	mux.Handle("PUT /api/master", authed(master.PutProfile))
 	mux.Handle("POST /api/master/services", authed(master.CreateService))
+	mux.Handle("PUT /api/master/services/{id}", authed(master.UpdateService))
 	mux.Handle("GET /api/master/schedule", authed(master.GetSchedule))
 	mux.Handle("GET /api/master/photos", authed(master.ListPhotos))
 	mux.Handle("POST /api/master/photos", authed(master.UploadPhoto))
