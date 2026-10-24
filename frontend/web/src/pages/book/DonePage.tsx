@@ -180,6 +180,20 @@ function Booking({
               {t("write_whatsapp")}
             </a>
           )}
+          {b.telegram ? (
+            <p className="pt-1 text-center text-[13px] text-muted">{t("tg_reminding")}</p>
+          ) : (
+            b.telegram_bot && (
+              <a
+                className={buttonCls("secondary", "lg")}
+                href={`https://t.me/${b.telegram_bot}?start=b_${b.cancel_token}`}
+                target="_blank"
+                rel="noopener"
+              >
+                {t("tg_remind")}
+              </a>
+            )
+          )}
           <p className="pt-2 text-center text-[13px] text-muted">{t("save_link_hint")}</p>
         </div>
       )}

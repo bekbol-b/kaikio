@@ -22,6 +22,7 @@ import (
 type PublicHandler struct {
 	DB     *pgxpool.Pool
 	Photos storage.Store
+	Notify *Notifier
 }
 
 func NewPublicHandler(db *pgxpool.Pool) *PublicHandler {
@@ -199,6 +200,17 @@ type bookResponse struct {
 	// The client's review of the visit, or whether they may leave one now.
 	Review    *Review `json:"review"`
 	CanReview bool    `json:"can_review"`
+	// The bot's username for "Remind me in Telegram" ("" without a bot), and
+	// whether this booking's reminders already go to a chat.
+	TelegramBot string `json:"telegram_bot"`
+	Telegram    bool   `json:"telegram"`
+}
+
+func (h *PublicHandler) botName() string {
+	if h.Notify == nil {
+		return ""
+	}
+	return h.Notify.BotName
 }
 
 func (h *PublicHandler) CreateBooking(w http.ResponseWriter, r *http.Request) {
@@ -264,9 +276,10 @@ func (h *PublicHandler) CreateBooking(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, r, http.StatusInternalServerError, "internal")
 		return
 	}
+	h.Notify.Notify(b.ID, evCreated, time.Time{})
 	httpx.JSON(w, http.StatusCreated, bookResponse{
 		Booking: *b, CancelToken: token, MasterName: m.DisplayName, MasterSlug: m.Slug,
-		Address: m.Address, MasterPhone: m.Phone, Timezone: m.Timezone,
+		Address: m.Address, MasterPhone: m.Phone, Timezone: m.Timezone, TelegramBot: h.botName(),
 	})
 }
 
@@ -274,13 +287,15 @@ func (h *PublicHandler) bookingByToken(w http.ResponseWriter, r *http.Request) (
 	token := r.PathValue("token")
 	row := h.DB.QueryRow(r.Context(), `SELECT b.id, b.service_id, b.service_name, b.price, b.duration_min,
 		b.client_name, b.client_phone, b.client_note, b.client_locale, b.starts_at, b.ends_at, b.status,
-		b.source, b.created_at, b.master_message, b.moved_from, m.display_name, m.slug, m.address, m.phone, m.timezone
+		b.source, b.created_at, b.master_message, b.moved_from, m.display_name, m.slug, m.address, m.phone, m.timezone,
+		b.telegram_chat_id IS NOT NULL
 		FROM bookings b JOIN masters m ON m.id = b.master_id WHERE b.cancel_token = $1`, token)
 	var resp bookResponse
 	b := &resp.Booking
 	err := row.Scan(&b.ID, &b.ServiceID, &b.ServiceName, &b.Price, &b.DurationMin, &b.ClientName,
 		&b.ClientPhone, &b.ClientNote, &b.ClientLocale, &b.StartsAt, &b.EndsAt, &b.Status, &b.Source, &b.CreatedAt,
-		&b.MasterMessage, &b.MovedFrom, &resp.MasterName, &resp.MasterSlug, &resp.Address, &resp.MasterPhone, &resp.Timezone)
+		&b.MasterMessage, &b.MovedFrom, &resp.MasterName, &resp.MasterSlug, &resp.Address, &resp.MasterPhone, &resp.Timezone,
+		&resp.Telegram)
 	if errors.Is(err, pgx.ErrNoRows) {
 		httpx.Error(w, r, http.StatusNotFound, "booking_not_found")
 		return nil, false
@@ -290,6 +305,7 @@ func (h *PublicHandler) bookingByToken(w http.ResponseWriter, r *http.Request) (
 		return nil, false
 	}
 	resp.CancelToken = token
+	resp.TelegramBot = h.botName()
 	return &resp, true
 }
 
@@ -312,18 +328,20 @@ func (h *PublicHandler) writeBooking(w http.ResponseWriter, r *http.Request, sta
 
 // CancelBooking lets the client cancel a confirmed booking that hasn't started.
 func (h *PublicHandler) CancelBooking(w http.ResponseWriter, r *http.Request) {
-	tag, err := h.DB.Exec(r.Context(), `UPDATE bookings SET status = 'cancelled_client', updated_at = now()
-		WHERE cancel_token = $1 AND status = 'confirmed' AND starts_at > now()`, r.PathValue("token"))
-	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
-		return
-	}
-	if tag.RowsAffected() == 0 {
+	var id int64
+	err := h.DB.QueryRow(r.Context(), `UPDATE bookings SET status = 'cancelled_client', updated_at = now()
+		WHERE cancel_token = $1 AND status = 'confirmed' AND starts_at > now() RETURNING id`, r.PathValue("token")).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
 		if _, ok := h.bookingByToken(w, r); ok {
 			httpx.Error(w, r, http.StatusConflict, "booking_not_cancellable")
 		}
 		return
 	}
+	if err != nil {
+		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		return
+	}
+	h.Notify.Notify(id, evClientCancel, time.Time{})
 	h.GetBooking(w, r)
 }
 
@@ -345,11 +363,15 @@ func (h *PublicHandler) slotFree(ctx context.Context, m *models.Master, duration
 
 // AcceptBooking is the client agreeing to the time the master moved their booking to.
 func (h *PublicHandler) AcceptBooking(w http.ResponseWriter, r *http.Request) {
-	_, err := h.DB.Exec(r.Context(), `UPDATE bookings SET moved_from = NULL, updated_at = now()
-		WHERE cancel_token = $1 AND status = 'confirmed' AND moved_from IS NOT NULL`, r.PathValue("token"))
-	if err != nil {
+	var id int64
+	err := h.DB.QueryRow(r.Context(), `UPDATE bookings SET moved_from = NULL
+		WHERE cancel_token = $1 AND status = 'confirmed' AND moved_from IS NOT NULL RETURNING id`, r.PathValue("token")).Scan(&id)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		httpx.Error(w, r, http.StatusInternalServerError, "internal")
 		return
+	}
+	if err == nil {
+		h.Notify.Notify(id, evClientAccept, time.Time{})
 	}
 	h.GetBooking(w, r)
 }
@@ -400,7 +422,7 @@ func (h *PublicHandler) RescheduleBooking(w http.ResponseWriter, r *http.Request
 		return
 	}
 	_, err = h.DB.Exec(ctx, `UPDATE bookings SET starts_at = $2, ends_at = $3, status = 'confirmed',
-		moved_from = NULL, master_message = '', updated_at = now()
+		moved_from = NULL, master_message = '', updated_at = now(), reminded_24h_at = NULL, reminded_2h_at = NULL
 		WHERE id = $1 AND status IN ('confirmed', 'cancelled_master')`,
 		id, req.StartsAt, req.StartsAt.Add(time.Duration(durationMin)*time.Minute))
 	// The exclusion constraint catches another client taking the slot meanwhile.
@@ -412,5 +434,6 @@ func (h *PublicHandler) RescheduleBooking(w http.ResponseWriter, r *http.Request
 		httpx.Error(w, r, http.StatusInternalServerError, "internal")
 		return
 	}
+	h.Notify.Notify(id, evClientMoved, startsAt)
 	h.GetBooking(w, r)
 }

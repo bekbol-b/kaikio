@@ -23,6 +23,7 @@ import (
 type MasterHandler struct {
 	DB     *pgxpool.Pool
 	Photos storage.Store
+	Notify *Notifier
 }
 
 func NewMasterHandler(db *pgxpool.Pool) *MasterHandler {
@@ -579,6 +580,9 @@ func (h *MasterHandler) UpdateBooking(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		httpx.Error(w, r, http.StatusInternalServerError, "internal")
 	default:
+		if b.Status == models.StatusCancelledMaster {
+			h.Notify.Notify(b.ID, evMasterCancel, time.Time{})
+		}
 		httpx.JSON(w, http.StatusOK, b)
 	}
 }
@@ -614,7 +618,8 @@ func (h *MasterHandler) MoveBooking(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	var status string
-	err = h.DB.QueryRow(ctx, `SELECT status FROM bookings WHERE id = $1 AND master_id = $2`, id, m.ID).Scan(&status)
+	var old time.Time
+	err = h.DB.QueryRow(ctx, `SELECT status, starts_at FROM bookings WHERE id = $1 AND master_id = $2`, id, m.ID).Scan(&status, &old)
 	if errors.Is(err, pgx.ErrNoRows) {
 		httpx.Error(w, r, http.StatusNotFound, "booking_not_found")
 		return
@@ -631,7 +636,7 @@ func (h *MasterHandler) MoveBooking(w http.ResponseWriter, r *http.Request) {
 	b, err := scanBooking(h.DB.QueryRow(ctx, `UPDATE bookings SET
 		moved_from = CASE WHEN $3 = starts_at THEN moved_from ELSE COALESCE(moved_from, starts_at) END,
 		starts_at = $3, ends_at = $3 + duration_min * interval '1 minute',
-		master_message = $4, updated_at = now()
+		master_message = $4, updated_at = now(), reminded_24h_at = NULL, reminded_2h_at = NULL
 		WHERE id = $1 AND master_id = $2 RETURNING `+bookingCols, id, m.ID, startsAt, req.Message))
 	switch {
 	case pgCode(err) == pgExclusionViolation:
@@ -639,6 +644,7 @@ func (h *MasterHandler) MoveBooking(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		httpx.Error(w, r, http.StatusInternalServerError, "internal")
 	default:
+		h.Notify.Notify(b.ID, evMasterMoved, old)
 		httpx.JSON(w, http.StatusOK, b)
 	}
 }

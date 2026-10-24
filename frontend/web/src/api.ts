@@ -200,6 +200,10 @@ export interface ClientBooking extends Booking {
   review: Review | null;
   /** The visit happened recently and has no review yet. */
   can_review: boolean;
+  /** The bot's username for "Remind me in Telegram"; "" when there is no bot. */
+  telegram_bot: string;
+  /** Reminders for this booking already go to a Telegram chat. */
+  telegram: boolean;
 }
 
 export class ApiError extends Error {
@@ -306,6 +310,9 @@ export const api = {
   orderPhotos: (ids: number[]) => request<Photo[]>("PUT", "/api/master/photos/order", { ids }),
   deletePhoto: (id: number) => request<void>("DELETE", `/api/master/photos/${id}`),
 
+  telegram: () => request<{ bot: string; connected: boolean }>("GET", "/api/master/telegram"),
+  linkTelegram: () => request<{ url: string }>("POST", "/api/master/telegram/link"),
+  unlinkTelegram: () => request<void>("DELETE", "/api/master/telegram"),
   reviews: (before = 0) => request<ReviewPage & { rating: RatingSummary }>("GET", `/api/master/reviews?before=${before}`),
   updateReview: (id: number, change: { reply?: string; hidden_reason?: HideReason | "" }) =>
     request<Review>("PATCH", `/api/master/reviews/${id}`, change),

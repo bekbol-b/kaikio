@@ -240,6 +240,11 @@ var messages = map[string]map[string]string{
 		"ru": "Отзыв не найден",
 		"en": "Review not found",
 	},
+	"telegram_unavailable": {
+		"ky": "Telegram бот азырынча туташтырылган эмес",
+		"ru": "Telegram-бот пока не подключён",
+		"en": "The Telegram bot isn't set up yet",
+	},
 	"booking_not_reschedulable": {
 		"ky": "Бул жазылууну башка убакытка которууга болбойт",
 		"ru": "Эту запись нельзя перенести",
