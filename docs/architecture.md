@@ -1,0 +1,56 @@
+# Архитектура
+
+Kaikio — монорепо из Go API, React-приложения и статичного лендинга. Всё работает в `docker compose` на Mac и открывается в интернет через Cloudflare Tunnel.
+
+```
+ браузер клиента                 браузер мастера (PWA)
+ kaikio.com/<slug>               app.kaikio.com
+        │                               │
+        └──────────── Cloudflare Tunnel ┘
+                         │
+                 cloudflared (контейнер)
+                         │
+                  nginx (frontend)
+          :80 лендинг + страницы записи
+          :81 кабинет мастера (SPA)
+                         │  /api/*, /health
+                    Go API (app) :8080
+                         │
+                  PostgreSQL 16 (db)
+```
+
+## Части
+
+| Часть | Где | Что делает |
+| --- | --- | --- |
+| Лендинг | `frontend/landing/` | Статичный HTML на kaikio.com |
+| Веб-приложение | `frontend/web/` | React + Vite + TS. Один бандл на два хоста: кабинет мастера на app.kaikio.com и страницы записи `kaikio.com/<slug>`, `kaikio.com/b/<token>`. Service worker (PWA) регистрируется только на app.kaikio.com |
+| nginx | `frontend/nginx.conf` | Раздаёт статику, решает, какой путь куда, проксирует `/api` |
+| API | `backend/` | REST + JSON. JWT для мастеров, публичные эндпоинты для клиентов без входа |
+| База | PostgreSQL 16 | Схема в `backend/migrations`, применяется при старте API |
+
+## Бэкенд
+
+- `cmd/server/main.go` — конфиг, подключение к БД, миграции, все роуты (стандартный `net/http` с шаблонами `GET /path/{id}`).
+- `internal/handlers` — хендлеры и SQL-запросы (`store.go`), по файлу на область: `auth`, `master` (кабинет), `public` (запись клиента).
+- `internal/schedule` — расчёт свободных слотов: рабочие интервалы недели минус перерывы, отпуска и занятые брони, с учётом шага, минимального времени до записи и горизонта. Чистые функции, всё время в часовом поясе мастера.
+- `internal/i18n` — коды ошибок и их тексты на ky/ru/en; язык из `?lang=`, `X-Lang` или `Accept-Language`.
+- `internal/auth`, `internal/middleware` — bcrypt, JWT, проверка токена.
+- `internal/db` — подключение и простой раннер миграций (`schema_migrations`).
+
+## Ключевые решения
+
+- Пересечения броней запрещены на уровне БД (`EXCLUDE USING gist` на `tstzrange`) — см. [ADR 0002](adr/0002-postgres.md).
+- Бронь хранит снимок услуги (название, цена, длительность), чтобы правка услуги не меняла прошлые записи.
+- Клиент не регистрируется: управляет записью по ссылке с `cancel_token`.
+
+## Окружения
+
+| Окружение | Где | Адреса |
+| --- | --- | --- |
+| Прод (ветка `main`, последний тег) | Mac, `~/Desktop/go/kaikio`, `docker-compose.yml` | kaikio.com, app.kaikio.com |
+| Staging (ветка `stage`) | Mac, worktree `~/Desktop/go/kaikio-staging`, `docker-compose.staging.yml` (приходит с PR #2) | staging.kaikio.com, app-staging.kaikio.com |
+| Локально | `make web-dev` + `go run` | localhost:5173, :8080 |
+| CI | GitHub Actions | Postgres в service-контейнере |
+
+Переезд на VPS запланирован перед первыми реальными мастерами ([ADR 0004](adr/0004-hosting.md)).

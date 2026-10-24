@@ -1,0 +1,34 @@
+name: Задача
+description: Новая функция, улучшение или техническая работа
+labels: []
+body:
+  - type: textarea
+    id: why
+    attributes:
+      label: Зачем
+      description: Какую проблему мастера или клиента это решает. 1–3 предложения.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Что сделать
+      description: Что меняется в продукте или коде. Ссылки на экраны, эндпоинты, файлы.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Критерии готовности
+      description: Проверяемые пункты. По ним агент понимает, когда остановиться.
+      value: |
+        - [ ] 
+        - [ ] Тесты на новое поведение
+        - [ ] Обновлены docs/ и CHANGELOG.md, если поведение изменилось
+    validations:
+      required: true
+  - type: textarea
+    id: out
+    attributes:
+      label: Что не входит
+      description: Что сознательно оставляем на потом.
