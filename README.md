@@ -48,7 +48,7 @@ docker compose -f docker-compose.staging.yml --env-file .env.staging up -d --bui
 - Вход, регистрация и восстановление ограничены по IP и email, при превышении 429 с `Retry-After`
 - Кабинет мастера (нужен `Authorization: Bearer <token>`):
   `GET|PUT /api/master`, `GET|POST /api/master/services`, `PUT|DELETE /api/master/services/{id}`,
-  `GET /api/master/schedule`, `PUT /api/master/schedule/hours`, `POST /api/master/time-off`, `DELETE /api/master/time-off/{id}`,
+  `GET /api/master/schedule`, `PUT /api/master/schedule/hours` (часы недели, `template`: `5/2`, `6/1`, `2/2`, `evening`, `custom`, и `cycle` `{on, off, start}` для сменного графика), `POST /api/master/time-off`, `DELETE /api/master/time-off/{id}`,
   `GET /api/master/bookings?from=YYYY-MM-DD&to=YYYY-MM-DD`, `POST /api/master/bookings` (запись вручную), `PATCH /api/master/bookings/{id}`,
   `GET /api/master/clients`, `GET /api/master/clients/{phone}`, `PUT /api/master/clients/{phone}/note`
 - Публичная запись:

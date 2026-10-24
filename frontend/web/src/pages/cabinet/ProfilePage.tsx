@@ -1,14 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { api, type WorkingHours } from "../../api";
+import { api, type Schedule } from "../../api";
 import { Button, LangSwitch, PageTitle, RowLink, ThemeSwitch } from "../../components/ui";
 import ProfileForm from "../../components/ProfileForm";
 import { publicURL, shortURL } from "../../hosts";
 import { logout, useMaster } from "./CabinetLayout";
 
-/** "Mon–Sat 10:00–19:00" when every working day has the same hours. */
-function hoursSummary(hours: WorkingHours[], short: readonly string[]): string {
+/** "Mon–Sat 10:00–19:00" when every working day has the same hours; "2/2 10:00–20:00" for shifts. */
+function hoursSummary({ working_hours: hours, cycle }: Schedule, short: readonly string[]): string {
   if (hours.length === 0) return "";
+  if (cycle) {
+    const day = hours.filter((h) => h.weekday === hours[0].weekday);
+    return `${cycle.on}/${cycle.off} ${day.map((h) => `${h.start}–${h.end}`).join(", ")}`;
+  }
   const days = [...new Set(hours.map((h) => h.weekday))].sort();
   const sameHours = hours.every((h) => h.start === hours[0].start && h.end === hours[0].end) && hours.length === days.length;
   const contiguous = days.every((d, i) => i === 0 || d === days[i - 1] + 1);
@@ -37,7 +41,7 @@ export default function ProfilePage() {
         <RowLink
           to="/schedule"
           title={t("working_hours")}
-          sub={schedule.data ? hoursSummary(schedule.data.working_hours, short) || t("no_hours") : ""}
+          sub={schedule.data ? hoursSummary(schedule.data, short) || t("no_hours") : ""}
         />
         <RowLink to="/account" title={t("account_security")} sub={me.data?.email ?? ""} />
         <div className="flex min-h-14 items-center justify-between rounded-[14px] bg-surface px-4">

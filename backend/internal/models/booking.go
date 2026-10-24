@@ -3,22 +3,27 @@ package models
 import "time"
 
 type Master struct {
-	ID                 int64     `json:"id"`
-	UserID             int64     `json:"-"`
-	Slug               string    `json:"slug"`
-	DisplayName        string    `json:"display_name"`
-	Bio                string    `json:"bio"`
-	Phone              string    `json:"phone"`
-	Address            string    `json:"address"`
-	Timezone           string    `json:"timezone"`
-	Locale             string    `json:"locale"`
-	SlotStepMin        int       `json:"slot_step_min"`
-	BookingHorizonDays int       `json:"booking_horizon_days"`
-	MinNoticeMin       int       `json:"min_notice_min"`
-	IsPublished        bool      `json:"is_published"`
-	Instagram          string    `json:"instagram"`
-	CreatedAt          time.Time `json:"created_at"`
-	UpdatedAt          time.Time `json:"updated_at"`
+	ID                 int64  `json:"id"`
+	UserID             int64  `json:"-"`
+	Slug               string `json:"slug"`
+	DisplayName        string `json:"display_name"`
+	Bio                string `json:"bio"`
+	Phone              string `json:"phone"`
+	Address            string `json:"address"`
+	Timezone           string `json:"timezone"`
+	Locale             string `json:"locale"`
+	SlotStepMin        int    `json:"slot_step_min"`
+	BookingHorizonDays int    `json:"booking_horizon_days"`
+	MinNoticeMin       int    `json:"min_notice_min"`
+	IsPublished        bool   `json:"is_published"`
+	Instagram          string `json:"instagram"`
+	// The schedule template and shift cycle come with GET /api/master/schedule.
+	ScheduleTemplate string     `json:"-"`
+	CycleOn          *int       `json:"-"`
+	CycleOff         *int       `json:"-"`
+	CycleStart       *time.Time `json:"-"`
+	CreatedAt        time.Time  `json:"created_at"`
+	UpdatedAt        time.Time  `json:"updated_at"`
 }
 
 type Service struct {

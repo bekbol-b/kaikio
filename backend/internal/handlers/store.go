@@ -18,13 +18,15 @@ import (
 )
 
 const masterCols = `id, user_id, slug, display_name, bio, phone, address, timezone, locale,
-	slot_step_min, booking_horizon_days, min_notice_min, is_published, instagram, created_at, updated_at`
+	slot_step_min, booking_horizon_days, min_notice_min, is_published, instagram,
+	schedule_template, cycle_on, cycle_off, cycle_start, created_at, updated_at`
 
 func scanMaster(row pgx.Row) (*models.Master, error) {
 	var m models.Master
 	err := row.Scan(&m.ID, &m.UserID, &m.Slug, &m.DisplayName, &m.Bio, &m.Phone, &m.Address,
 		&m.Timezone, &m.Locale, &m.SlotStepMin, &m.BookingHorizonDays, &m.MinNoticeMin,
-		&m.IsPublished, &m.Instagram, &m.CreatedAt, &m.UpdatedAt)
+		&m.IsPublished, &m.Instagram, &m.ScheduleTemplate, &m.CycleOn, &m.CycleOff, &m.CycleStart,
+		&m.CreatedAt, &m.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -126,10 +128,20 @@ func masterLoc(m *models.Master) *time.Location {
 	return loc
 }
 
+// masterCycle is the master's shift cycle, or the zero Cycle (every day
+// follows the weekly hours).
+func masterCycle(m *models.Master) schedule.Cycle {
+	if m.CycleOn == nil || m.CycleOff == nil || m.CycleStart == nil {
+		return schedule.Cycle{}
+	}
+	return schedule.Cycle{On: *m.CycleOn, Off: *m.CycleOff, Start: *m.CycleStart}
+}
+
 func slotsInput(m *models.Master, hours []schedule.Interval, busy []schedule.Busy, durationMin int, now time.Time) schedule.SlotsInput {
 	return schedule.SlotsInput{
 		Loc:      masterLoc(m),
 		Hours:    hours,
+		Cycle:    masterCycle(m),
 		Busy:     busy,
 		Duration: time.Duration(durationMin) * time.Minute,
 		Step:     time.Duration(m.SlotStepMin) * time.Minute,

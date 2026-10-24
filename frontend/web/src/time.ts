@@ -105,6 +105,14 @@ export const isoWeekday = (date: string) => ((calendar(date).getUTCDay() + 6) % 
 /** "HH:MM" from minutes since midnight. */
 export const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 
+/** Whether a YYYY-MM-DD date is a working day of a shift cycle; no cycle means every day is. */
+export function cycleWorks(cycle: { on: number; off: number; start: string } | null, date: string): boolean {
+  if (!cycle) return true;
+  const n = Math.round((calendar(date).getTime() - calendar(cycle.start).getTime()) / 86_400_000);
+  const period = cycle.on + cycle.off;
+  return (((n % period) + period) % period) < cycle.on;
+}
+
 export const dayOfMonth = (date: string) => Number(date.slice(8, 10));
 
 /** Minutes from midnight of an instant in `tz`. */
