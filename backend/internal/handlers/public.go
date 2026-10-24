@@ -421,10 +421,10 @@ func (h *PublicHandler) RescheduleBooking(w http.ResponseWriter, r *http.Request
 		httpx.Error(w, r, http.StatusConflict, "slot_unavailable")
 		return
 	}
-	_, err = h.DB.Exec(ctx, `UPDATE bookings SET starts_at = $2, ends_at = $3, status = 'confirmed',
+	tag, err := h.DB.Exec(ctx, `UPDATE bookings SET starts_at = $2, ends_at = $3, status = 'confirmed',
 		moved_from = NULL, master_message = '', updated_at = now(), reminded_24h_at = NULL, reminded_2h_at = NULL
-		WHERE id = $1 AND status IN ('confirmed', 'cancelled_master')`,
-		id, req.StartsAt, req.StartsAt.Add(time.Duration(durationMin)*time.Minute))
+		WHERE id = $1 AND status = $4 AND starts_at = $5`,
+		id, req.StartsAt, req.StartsAt.Add(time.Duration(durationMin)*time.Minute), status, startsAt)
 	// The exclusion constraint catches another client taking the slot meanwhile.
 	if pgCode(err) == pgExclusionViolation {
 		httpx.Error(w, r, http.StatusConflict, "slot_unavailable")
@@ -432,6 +432,11 @@ func (h *PublicHandler) RescheduleBooking(w http.ResponseWriter, r *http.Request
 	}
 	if err != nil {
 		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		return
+	}
+	// The master moved or cancelled it, or it was completed, since we checked.
+	if tag.RowsAffected() == 0 {
+		httpx.Error(w, r, http.StatusConflict, "booking_not_reschedulable")
 		return
 	}
 	h.Notify.Notify(id, evClientMoved, startsAt)

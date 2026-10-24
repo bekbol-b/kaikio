@@ -34,6 +34,20 @@ func TestLimiter(t *testing.T) {
 	}
 }
 
+func TestCheckFail(t *testing.T) {
+	l := New(2, time.Minute)
+	for i := 0; i < 5; i++ {
+		if ok, _ := l.Check("a"); !ok {
+			t.Fatal("Check counted an attempt")
+		}
+	}
+	l.Fail("a")
+	l.Fail("a")
+	if ok, wait := l.Check("a"); ok || wait <= 0 {
+		t.Fatalf("after 2 failures: ok=%v wait=%v", ok, wait)
+	}
+}
+
 func TestSweep(t *testing.T) {
 	now := time.Date(2026, 10, 24, 12, 0, 0, 0, time.UTC)
 	l := New(1, time.Minute)

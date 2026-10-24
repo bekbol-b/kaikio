@@ -159,7 +159,9 @@ function DayStatus({
   const { t } = useTranslation();
   const qc = useQueryClient();
   const remove = useMutation({
-    mutationFn: api.deleteTimeOff,
+    mutationFn: async (ids: number[]) => {
+      for (const id of ids) await api.deleteTimeOff(id);
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["schedule"] });
       qc.invalidateQueries({ queryKey: ["slots"] });
@@ -167,6 +169,8 @@ function DayStatus({
   });
 
   const off = info.timeOff;
+  // A time off longer than this day goes away as a whole, so ask first.
+  let confirmText = "";
   let text: string;
   if (off && info.kind === "closed") {
     const first = ymd(new Date(off.starts_at), tz);
@@ -176,10 +180,11 @@ function DayStatus({
     const range =
       first.slice(0, 7) === last.slice(0, 7) ? `${dayOfMonth(first)}–${b}` : `${fmtDayMonth(off.starts_at, tz)} – ${b}`;
     text = first === last ? t("day_closed") : t("day_closed_range", { range });
+    if (first !== last) confirmText = t("day_off_remove_confirm", { range });
   } else if (off) {
     text = t("day_part", {
       hours: fmtHours(info.hours),
-      off: fmtSpan(off, tz),
+      off: info.timeOffs.map((o) => fmtSpan(o, info.date, tz)).join(", "),
     });
   } else if (info.kind === "off") {
     text = t("day_off_schedule");
@@ -195,7 +200,15 @@ function DayStatus({
           {off?.reason && <span className="text-muted"> · {off.reason}</span>}
         </span>
         {!past && off && (
-          <Button size="sm" variant="ghost" disabled={remove.isPending} onClick={() => remove.mutate(off.id)}>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={remove.isPending}
+            onClick={() => {
+              if (confirmText && !window.confirm(confirmText)) return;
+              remove.mutate(info.kind === "closed" ? [off.id] : info.timeOffs.map((o) => o.id));
+            }}
+          >
             {t("day_off_remove")}
           </Button>
         )}

@@ -47,6 +47,15 @@ func TestWithPreview(t *testing.T) {
 	}
 }
 
+// A name with "$1" must stay as typed: regexp replacement would expand it.
+func TestWithPreviewDollar(t *testing.T) {
+	m := &models.Master{Slug: "cash", DisplayName: "Cash $1 $$ ${x}", Locale: "ru"}
+	out := withPreview(appShell(t), preview(m, nil, "https://kaikio.com"))
+	if !strings.Contains(out, "<title>Cash $1 $$ ${x} — ") {
+		t.Fatalf("title changed:\n%s", out)
+	}
+}
+
 func TestPreviewDescription(t *testing.T) {
 	services := []models.Service{{Name: "A", Price: 1}, {Name: "B", Price: 2}, {Name: "C", Price: 3}, {Name: "D", Price: 4}}
 	tests := []struct {

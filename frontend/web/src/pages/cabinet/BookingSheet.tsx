@@ -112,7 +112,8 @@ export default function BookingSheet({ booking: b, tz, onClose }: { booking: Boo
               </div>
             )}
             {!started && (
-              <div className="grid grid-cols-2 gap-2">
+              // One per line: "Жазылууну жокко чыгаруу" doesn't fit half of a 360px screen.
+              <div className="flex flex-col gap-2">
                 <Button variant="secondary" onClick={() => setChange("move")}>
                   {t("move_booking")}
                 </Button>

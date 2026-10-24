@@ -1,6 +1,8 @@
 import {
   useEffect,
+  useRef,
   useState,
+  type RefObject,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
@@ -9,7 +11,7 @@ import {
 } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
-import { LANGS } from "../i18n";
+import { LANGS, chooseLang } from "../i18n";
 import { effectiveTheme, setTheme, toggleTheme } from "../theme";
 import { Bird } from "./Logo";
 
@@ -202,7 +204,7 @@ export function LangSwitch({ className }: { className?: string }) {
         <button
           key={l}
           type="button"
-          onClick={() => i18n.changeLanguage(l)}
+          onClick={() => chooseLang(l)}
           aria-pressed={i18n.language === l}
           className={cx(
             "h-8 min-w-9 cursor-pointer rounded-full px-2 text-[13px] uppercase transition",
@@ -411,6 +413,43 @@ export function BottomBar({ children, className }: { children: ReactNode; classN
 }
 
 /** A panel that slides up from the bottom, over the page. */
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Keyboard focus for a modal: moves into it on open, Tab cycles inside it,
+ * and focus goes back to where it was (usually the button that opened it) on close.
+ */
+export function useModalFocus(ref: RefObject<HTMLElement | null>, open: boolean) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!open || !el) return;
+    const before = document.activeElement as HTMLElement | null;
+    // A field with autoFocus inside keeps its focus.
+    if (!el.contains(document.activeElement)) el.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Tab") return;
+      const items = [...el.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => x.offsetParent !== null);
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const inside = el.contains(document.activeElement);
+      if (e.shiftKey && (document.activeElement === first || !inside)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (document.activeElement === last || !inside)) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      before?.focus?.({ preventScroll: true });
+    };
+  }, [ref, open]);
+}
+
 export function Sheet({
   open,
   onClose,
@@ -423,6 +462,8 @@ export function Sheet({
   children: ReactNode;
 }) {
   const { t } = useTranslation();
+  const panel = useRef<HTMLDivElement>(null);
+  useModalFocus(panel, open);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -438,7 +479,11 @@ export function Sheet({
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center" role="dialog" aria-modal="true" aria-label={title}>
       <button type="button" aria-label={t("close")} className="absolute inset-0 cursor-default bg-ink/30" onClick={onClose} />
-      <div className="pb-safe relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-paper px-5 pt-5">
+      <div
+        ref={panel}
+        tabIndex={-1}
+        className="pb-safe relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-paper px-5 pt-5 outline-none"
+      >
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="text-[22px] font-light tracking-tight">{title}</h2>
           <IconButton icon="close" label={t("close")} onClick={onClose} />
