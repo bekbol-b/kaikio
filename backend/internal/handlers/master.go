@@ -550,21 +550,88 @@ func (h *MasterHandler) UpdateBooking(w http.ResponseWriter, r *http.Request) {
 	}
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	var req struct {
-		Status string `json:"status"`
+		Status  string `json:"status"`
+		Message string `json:"message"` // to the client, when the master cancels
 	}
 	if err := httpx.Decode(r, &req); err != nil {
 		httpx.Error(w, r, http.StatusBadRequest, "invalid_body")
 		return
 	}
+	req.Message = strings.TrimSpace(req.Message)
 	if !masterStatuses[req.Status] {
 		httpx.Error(w, r, http.StatusBadRequest, "status_invalid")
 		return
 	}
-	b, err := scanBooking(h.DB.QueryRow(r.Context(), `UPDATE bookings SET status = $3, updated_at = now()
-		WHERE id = $1 AND master_id = $2 RETURNING `+bookingCols, id, m.ID, req.Status))
+	if len([]rune(req.Message)) > maxMasterMessage {
+		httpx.Error(w, r, http.StatusBadRequest, "invalid_body")
+		return
+	}
+	b, err := scanBooking(h.DB.QueryRow(r.Context(), `UPDATE bookings SET status = $3, updated_at = now(),
+		master_message = CASE WHEN $3 = 'cancelled_master' THEN $4 ELSE master_message END
+		WHERE id = $1 AND master_id = $2 RETURNING `+bookingCols, id, m.ID, req.Status, req.Message))
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		httpx.Error(w, r, http.StatusNotFound, "booking_not_found")
+	case pgCode(err) == pgExclusionViolation:
+		httpx.Error(w, r, http.StatusConflict, "slot_unavailable")
+	case err != nil:
+		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+	default:
+		httpx.JSON(w, http.StatusOK, b)
+	}
+}
+
+const maxMasterMessage = 500
+
+// MoveBooking moves a confirmed booking to another time, for when the master
+// can't make it. The client sees the old time and the message on their
+// booking page until they accept the new time or pick another one.
+func (h *MasterHandler) MoveBooking(w http.ResponseWriter, r *http.Request) {
+	m := h.current(w, r)
+	if m == nil {
+		return
+	}
+	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	var req struct {
+		StartsAt string `json:"starts_at"` // local "YYYY-MM-DDTHH:MM"
+		Message  string `json:"message"`
+	}
+	if err := httpx.Decode(r, &req); err != nil {
+		httpx.Error(w, r, http.StatusBadRequest, "invalid_body")
+		return
+	}
+	req.Message = strings.TrimSpace(req.Message)
+	startsAt, err := parseLocalTime(req.StartsAt, masterLoc(m))
+	if err != nil {
+		httpx.Error(w, r, http.StatusBadRequest, "booking_time_invalid")
+		return
+	}
+	if len([]rune(req.Message)) > maxMasterMessage {
+		httpx.Error(w, r, http.StatusBadRequest, "invalid_body")
+		return
+	}
+	ctx := r.Context()
+	var status string
+	err = h.DB.QueryRow(ctx, `SELECT status FROM bookings WHERE id = $1 AND master_id = $2`, id, m.ID).Scan(&status)
+	if errors.Is(err, pgx.ErrNoRows) {
+		httpx.Error(w, r, http.StatusNotFound, "booking_not_found")
+		return
+	}
+	if err != nil {
+		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		return
+	}
+	if status != models.StatusConfirmed {
+		httpx.Error(w, r, http.StatusConflict, "booking_not_reschedulable")
+		return
+	}
+	// moved_from keeps the time the client originally chose across repeated moves.
+	b, err := scanBooking(h.DB.QueryRow(ctx, `UPDATE bookings SET
+		moved_from = CASE WHEN $3 = starts_at THEN moved_from ELSE COALESCE(moved_from, starts_at) END,
+		starts_at = $3, ends_at = $3 + duration_min * interval '1 minute',
+		master_message = $4, updated_at = now()
+		WHERE id = $1 AND master_id = $2 RETURNING `+bookingCols, id, m.ID, startsAt, req.Message))
+	switch {
 	case pgCode(err) == pgExclusionViolation:
 		httpx.Error(w, r, http.StatusConflict, "slot_unavailable")
 	case err != nil:

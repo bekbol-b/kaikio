@@ -92,6 +92,8 @@ func testServerWithMail(t *testing.T) (*httptest.Server, mailbox) {
 	mux.Handle("PUT /api/master/schedule/hours", authed(master.PutWorkingHours))
 	mux.Handle("GET /api/master/bookings", authed(master.ListBookings))
 	mux.Handle("POST /api/master/bookings", authed(master.CreateBooking))
+	mux.Handle("PATCH /api/master/bookings/{id}", authed(master.UpdateBooking))
+	mux.Handle("POST /api/master/bookings/{id}/move", authed(master.MoveBooking))
 	mux.Handle("GET /api/master/clients", authed(master.ListClients))
 	mux.Handle("GET /api/master/clients/{phone}", authed(master.GetClient))
 	mux.Handle("PUT /api/master/clients/{phone}/note", authed(master.PutClientNote))
@@ -99,6 +101,9 @@ func testServerWithMail(t *testing.T) (*httptest.Server, mailbox) {
 	mux.HandleFunc("POST /api/public/masters/{slug}/bookings", public.CreateBooking)
 	mux.HandleFunc("GET /api/public/pages/{slug}", page.MasterPage)
 	mux.HandleFunc("POST /api/public/bookings/{token}/cancel", public.CancelBooking)
+	mux.HandleFunc("GET /api/public/bookings/{token}", public.GetBooking)
+	mux.HandleFunc("POST /api/public/bookings/{token}/accept", public.AcceptBooking)
+	mux.HandleFunc("POST /api/public/bookings/{token}/reschedule", public.RescheduleBooking)
 
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { useParams, useSearchParams } from "react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useNavigate, useParams, useSearchParams } from "react-router";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, ApiError } from "../../api";
 import { Spinner, HeaderTools, canGoBack } from "../../components/ui";
@@ -20,6 +20,17 @@ export default function BookPage() {
   const [slot, setSlot] = useState<string | null>(null);
   // Shown on the time step when the chosen time was taken by someone else meanwhile.
   const [notice, setNotice] = useState<string | null>(null);
+  const navigate = useNavigate();
+  // ?move=<token>: the client is moving their booking, so picking a time saves it right away.
+  const moveToken = params.get("move");
+  const move = useMutation({
+    mutationFn: (iso: string) => api.rescheduleClientBooking(moveToken ?? "", iso),
+    onSuccess: () => navigate(`/b/${moveToken}`, { replace: true }),
+    onError: (e) => {
+      setSlot(null);
+      setNotice(e.message);
+    },
+  });
 
   // First visit: show the page in the master's language unless the client picked one.
   useEffect(() => {
@@ -90,8 +101,10 @@ export default function BookPage() {
           setSlot(iso);
           setNotice(null);
         }}
-        onBack={back}
-        onNext={() => go({ service: String(service.id), step: "confirm" })}
+        onBack={moveToken ? () => navigate(`/b/${moveToken}`) : back}
+        onNext={() => (moveToken ? slot && move.mutate(slot) : go({ service: String(service.id), step: "confirm" }))}
+        nextLabel={moveToken ? t("move_here") : undefined}
+        busy={move.isPending}
       />
     );
   }

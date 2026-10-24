@@ -1,9 +1,12 @@
+import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import i18n from "../../i18n";
 import { api, type Booking, type BookingStatus } from "../../api";
-import { Badge, Button, ErrorText, Sheet, buttonCls } from "../../components/ui";
-import { fmtMoney, fmtPhone, fmtTime, fmtWeekdayDate, waNumber } from "../../time";
+import { Badge, Button, ErrorText, Field, Input, Sheet, Textarea, buttonCls } from "../../components/ui";
+import { publicOrigin } from "../../hosts";
+import { fmtDayMonth, fmtMoney, fmtPhone, fmtTime, fmtWeekdayDate, waNumber, ymd } from "../../time";
 
 export const statusTone: Record<BookingStatus, "plain" | "accent" | "ok" | "danger"> = {
   confirmed: "accent",
@@ -19,16 +22,46 @@ export const isCancelled = (b: Booking) => b.status === "cancelled_client" || b.
 export default function BookingSheet({ booking: b, tz, onClose }: { booking: Booking; tz: string; onClose: () => void }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
+  // Moving or cancelling asks for a note to the client, then offers to send them the link.
+  const [change, setChange] = useState<"move" | "cancel" | null>(null);
+  const [changed, setChanged] = useState<{ kind: "move" | "cancel"; booking: Booking } | null>(null);
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ["bookings"] });
+    qc.invalidateQueries({ queryKey: ["clients"] });
+    qc.invalidateQueries({ queryKey: ["client"] });
+  };
   const update = useMutation({
     mutationFn: (status: BookingStatus) => api.setBookingStatus(b.id, status),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["bookings"] });
-      qc.invalidateQueries({ queryKey: ["clients"] });
-      qc.invalidateQueries({ queryKey: ["client"] });
+      refresh();
       onClose();
     },
   });
   const started = new Date(b.starts_at).getTime() <= Date.now();
+
+  if (changed) {
+    return (
+      <Sheet open onClose={onClose} title={t(changed.kind === "move" ? "moved_title" : "cancelled_title")}>
+        <TellClient kind={changed.kind} before={b} after={changed.booking} tz={tz} />
+      </Sheet>
+    );
+  }
+  if (change) {
+    return (
+      <Sheet open onClose={onClose} title={t(change === "move" ? "move_booking" : "cancel_booking")}>
+        <ChangeForm
+          kind={change}
+          booking={b}
+          tz={tz}
+          onBack={() => setChange(null)}
+          onDone={(after) => {
+            refresh();
+            setChanged({ kind: change, booking: after });
+          }}
+        />
+      </Sheet>
+    );
+  }
 
   return (
     <Sheet open onClose={onClose} title={`${fmtTime(b.starts_at, tz)}–${fmtTime(b.ends_at, tz)}`}>
@@ -40,6 +73,7 @@ export default function BookingSheet({ booking: b, tz, onClose }: { booking: Boo
           <div className="flex flex-wrap gap-1.5 pt-1">
             <Badge tone={statusTone[b.status]}>{t(`status.${b.status}`)}</Badge>
             {b.source === "manual" && <Badge>{t("added_manually")}</Badge>}
+            {b.moved_from && b.status === "confirmed" && <Badge>{t("waiting_client")}</Badge>}
           </div>
         </div>
 
@@ -76,13 +110,25 @@ export default function BookingSheet({ booking: b, tz, onClose }: { booking: Boo
                 </Button>
               </div>
             )}
-            <Button
-              variant="danger"
-              disabled={update.isPending}
-              onClick={() => confirm(t("confirm_cancel")) && update.mutate("cancelled_master")}
-            >
-              {t("cancel_booking")}
-            </Button>
+            {!started && (
+              <div className="grid grid-cols-2 gap-2">
+                <Button variant="secondary" onClick={() => setChange("move")}>
+                  {t("move_booking")}
+                </Button>
+                <Button variant="danger" onClick={() => setChange("cancel")}>
+                  {t("cancel_booking")}
+                </Button>
+              </div>
+            )}
+            {started && (
+              <Button
+                variant="danger"
+                disabled={update.isPending}
+                onClick={() => confirm(t("confirm_cancel")) && update.mutate("cancelled_master")}
+              >
+                {t("cancel_booking")}
+              </Button>
+            )}
           </div>
         )}
         {(b.status === "completed" || b.status === "no_show") && (
@@ -93,5 +139,122 @@ export default function BookingSheet({ booking: b, tz, onClose }: { booking: Boo
         <ErrorText error={update.error} />
       </div>
     </Sheet>
+  );
+}
+
+/** A new time (for a move) and a note to the client. */
+function ChangeForm({
+  kind,
+  booking: b,
+  tz,
+  onBack,
+  onDone,
+}: {
+  kind: "move" | "cancel";
+  booking: Booking;
+  tz: string;
+  onBack: () => void;
+  onDone: (b: Booking) => void;
+}) {
+  const { t } = useTranslation();
+  const [date, setDate] = useState(ymd(new Date(b.starts_at), tz));
+  const [time, setTime] = useState(fmtTime(b.starts_at, tz));
+  const [message, setMessage] = useState("");
+  const save = useMutation({
+    mutationFn: () =>
+      kind === "move"
+        ? api.moveBooking(b.id, `${date}T${time}`, message)
+        : api.setBookingStatus(b.id, "cancelled_master", message),
+    onSuccess: onDone,
+  });
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    save.mutate();
+  }
+  const unchanged = kind === "move" && date === ymd(new Date(b.starts_at), tz) && time === fmtTime(b.starts_at, tz);
+
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-4 pb-5">
+      <p className="text-[15px] text-muted">
+        {b.client_name} · {b.service_name} · <span className="first-letter:uppercase">{fmtWeekdayDate(b.starts_at, tz)}</span>,{" "}
+        {fmtTime(b.starts_at, tz)}
+      </p>
+      {kind === "move" && (
+        <div className="grid grid-cols-2 gap-3">
+          <Field label={t("new_date")}>
+            <Input type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
+          </Field>
+          <Field label={t("new_time")}>
+            <Input type="time" step={300} required value={time} onChange={(e) => setTime(e.target.value)} />
+          </Field>
+        </div>
+      )}
+      <Field label={t("message_to_client")} hint={t("message_to_client_hint")}>
+        <Textarea
+          rows={3}
+          maxLength={500}
+          value={message}
+          placeholder={t("message_to_client_placeholder")}
+          onChange={(e) => setMessage(e.target.value)}
+        />
+      </Field>
+      <ErrorText error={save.error} />
+      <Button type="submit" size="lg" variant={kind === "move" ? "primary" : "danger"} disabled={save.isPending || unchanged}>
+        {t(kind === "move" ? "move_booking" : "cancel_booking")}
+      </Button>
+      <Button variant="ghost" className="self-center" onClick={onBack}>
+        {t("back")}
+      </Button>
+    </form>
+  );
+}
+
+/**
+ * Kaikio doesn't message clients yet, so after a change the master sends the
+ * client their booking link in WhatsApp, written in the client's language.
+ */
+function TellClient({ kind, before, after, tz }: { kind: "move" | "cancel"; before: Booking; after: Booking; tz: string }) {
+  const { t } = useTranslation();
+  const [copied, setCopied] = useState(false);
+  const lang = after.client_locale || i18n.language;
+  const ct = i18n.getFixedT(lang);
+  const when = (iso: string) => `${fmtDayMonth(iso, tz, lang)}, ${fmtTime(iso, tz)}`;
+  const link = `${publicOrigin()}/b/${after.client_token}`;
+  const text = ct(kind === "move" ? "wa_moved" : "wa_cancelled", {
+    name: after.client_name,
+    old: when(before.starts_at),
+    new: when(after.starts_at),
+    message: after.master_message ? ` ${after.master_message}` : "",
+    link,
+  });
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // The link is shown on screen to copy by hand.
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4 pb-5">
+      <p className="text-[15px] text-body">
+        {kind === "move" ? t("moved_text", { when: when(after.starts_at) }) : t("cancelled_text")} {t("tell_client")}
+      </p>
+      <p className="rounded-2xl bg-surface p-4 text-[15px] leading-relaxed whitespace-pre-line text-body [overflow-wrap:anywhere]">{text}</p>
+      <a
+        className={buttonCls("primary", "lg")}
+        href={`https://wa.me/${waNumber(after.client_phone)}?text=${encodeURIComponent(text)}`}
+        target="_blank"
+        rel="noopener"
+      >
+        {t("send_whatsapp")}
+      </a>
+      <Button variant="secondary" onClick={copy}>
+        {copied ? t("copied") : t("copy_client_link")}
+      </Button>
+    </div>
   );
 }

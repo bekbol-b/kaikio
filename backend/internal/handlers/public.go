@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strconv"
@@ -134,7 +135,7 @@ func (h *PublicHandler) GetSlots(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, r, http.StatusInternalServerError, "internal")
 		return
 	}
-	busy, err := loadBusy(ctx, h.DB, m.ID, start, end)
+	busy, err := loadBusy(ctx, h.DB, m.ID, start, end, 0)
 	if err != nil {
 		httpx.Error(w, r, http.StatusInternalServerError, "internal")
 		return
@@ -210,18 +211,12 @@ func (h *PublicHandler) CreateBooking(w http.ResponseWriter, r *http.Request) {
 	startsAt := req.StartsAt
 	endsAt := startsAt.Add(time.Duration(s.DurationMin) * time.Minute)
 
-	hours, err := loadHours(ctx, h.DB, m.ID)
+	free, err := h.slotFree(ctx, m, s.DurationMin, startsAt, now, 0)
 	if err != nil {
 		httpx.Error(w, r, http.StatusInternalServerError, "internal")
 		return
 	}
-	dayStart := startsAt.Add(-24 * time.Hour)
-	busy, err := loadBusy(ctx, h.DB, m.ID, dayStart, endsAt.Add(24*time.Hour))
-	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
-		return
-	}
-	if !schedule.Fits(slotsInput(m, hours, busy, s.DurationMin, now), startsAt) {
+	if !free {
 		httpx.Error(w, r, http.StatusConflict, "slot_unavailable")
 		return
 	}
@@ -252,13 +247,13 @@ func (h *PublicHandler) bookingByToken(w http.ResponseWriter, r *http.Request) (
 	token := r.PathValue("token")
 	row := h.DB.QueryRow(r.Context(), `SELECT b.id, b.service_id, b.service_name, b.price, b.duration_min,
 		b.client_name, b.client_phone, b.client_note, b.client_locale, b.starts_at, b.ends_at, b.status,
-		b.source, b.created_at, m.display_name, m.slug, m.address, m.phone, m.timezone
+		b.source, b.created_at, b.master_message, b.moved_from, m.display_name, m.slug, m.address, m.phone, m.timezone
 		FROM bookings b JOIN masters m ON m.id = b.master_id WHERE b.cancel_token = $1`, token)
 	var resp bookResponse
 	b := &resp.Booking
 	err := row.Scan(&b.ID, &b.ServiceID, &b.ServiceName, &b.Price, &b.DurationMin, &b.ClientName,
 		&b.ClientPhone, &b.ClientNote, &b.ClientLocale, &b.StartsAt, &b.EndsAt, &b.Status, &b.Source, &b.CreatedAt,
-		&resp.MasterName, &resp.MasterSlug, &resp.Address, &resp.MasterPhone, &resp.Timezone)
+		&b.MasterMessage, &b.MovedFrom, &resp.MasterName, &resp.MasterSlug, &resp.Address, &resp.MasterPhone, &resp.Timezone)
 	if errors.Is(err, pgx.ErrNoRows) {
 		httpx.Error(w, r, http.StatusNotFound, "booking_not_found")
 		return nil, false
@@ -289,6 +284,94 @@ func (h *PublicHandler) CancelBooking(w http.ResponseWriter, r *http.Request) {
 		if _, ok := h.bookingByToken(w, r); ok {
 			httpx.Error(w, r, http.StatusConflict, "booking_not_cancellable")
 		}
+		return
+	}
+	h.GetBooking(w, r)
+}
+
+// slotFree reports whether a client may book durationMin minutes at
+// startsAt: inside working hours, not taken, not too soon or too far ahead.
+// exceptBooking is the client's own booking when they move it.
+func (h *PublicHandler) slotFree(ctx context.Context, m *models.Master, durationMin int, startsAt, now time.Time, exceptBooking int64) (bool, error) {
+	hours, err := loadHours(ctx, h.DB, m.ID)
+	if err != nil {
+		return false, err
+	}
+	endsAt := startsAt.Add(time.Duration(durationMin) * time.Minute)
+	busy, err := loadBusy(ctx, h.DB, m.ID, startsAt.Add(-24*time.Hour), endsAt.Add(24*time.Hour), exceptBooking)
+	if err != nil {
+		return false, err
+	}
+	return schedule.Fits(slotsInput(m, hours, busy, durationMin, now), startsAt), nil
+}
+
+// AcceptBooking is the client agreeing to the time the master moved their booking to.
+func (h *PublicHandler) AcceptBooking(w http.ResponseWriter, r *http.Request) {
+	_, err := h.DB.Exec(r.Context(), `UPDATE bookings SET moved_from = NULL, updated_at = now()
+		WHERE cancel_token = $1 AND status = 'confirmed' AND moved_from IS NOT NULL`, r.PathValue("token"))
+	if err != nil {
+		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		return
+	}
+	h.GetBooking(w, r)
+}
+
+// RescheduleBooking moves the client's booking to another free slot. It also
+// brings back a booking the master cancelled, so the client can pick a new time.
+func (h *PublicHandler) RescheduleBooking(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		StartsAt time.Time `json:"starts_at"`
+	}
+	if err := httpx.Decode(r, &req); err != nil {
+		httpx.Error(w, r, http.StatusBadRequest, "invalid_body")
+		return
+	}
+	ctx := r.Context()
+	now := time.Now()
+	var id, masterID int64
+	var status string
+	var startsAt time.Time
+	var durationMin int
+	err := h.DB.QueryRow(ctx, `SELECT id, master_id, status, starts_at, duration_min FROM bookings WHERE cancel_token = $1`,
+		r.PathValue("token")).Scan(&id, &masterID, &status, &startsAt, &durationMin)
+	if errors.Is(err, pgx.ErrNoRows) {
+		httpx.Error(w, r, http.StatusNotFound, "booking_not_found")
+		return
+	}
+	if err != nil {
+		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		return
+	}
+	upcoming := status == models.StatusConfirmed && startsAt.After(now)
+	if !upcoming && status != models.StatusCancelledMaster {
+		httpx.Error(w, r, http.StatusConflict, "booking_not_reschedulable")
+		return
+	}
+	m, err := scanMaster(h.DB.QueryRow(ctx, `SELECT `+masterCols+` FROM masters WHERE id = $1`, masterID))
+	if err != nil {
+		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		return
+	}
+	free, err := h.slotFree(ctx, m, durationMin, req.StartsAt, now, id)
+	if err != nil {
+		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		return
+	}
+	if !free {
+		httpx.Error(w, r, http.StatusConflict, "slot_unavailable")
+		return
+	}
+	_, err = h.DB.Exec(ctx, `UPDATE bookings SET starts_at = $2, ends_at = $3, status = 'confirmed',
+		moved_from = NULL, master_message = '', updated_at = now()
+		WHERE id = $1 AND status IN ('confirmed', 'cancelled_master')`,
+		id, req.StartsAt, req.StartsAt.Add(time.Duration(durationMin)*time.Minute))
+	// The exclusion constraint catches another client taking the slot meanwhile.
+	if pgCode(err) == pgExclusionViolation {
+		httpx.Error(w, r, http.StatusConflict, "slot_unavailable")
+		return
+	}
+	if err != nil {
+		httpx.Error(w, r, http.StatusInternalServerError, "internal")
 		return
 	}
 	h.GetBooking(w, r)

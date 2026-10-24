@@ -215,6 +215,11 @@ var messages = map[string]map[string]string{
 		"ru": "Некорректный сменный график: нужно от 1 до 14 рабочих и выходных дней и дата первого рабочего дня",
 		"en": "Invalid shift pattern: it needs 1 to 14 working days and days off, and the date of the first working day",
 	},
+	"booking_not_reschedulable": {
+		"ky": "Бул жазылууну башка убакытка которууга болбойт",
+		"ru": "Эту запись нельзя перенести",
+		"en": "This booking can't be moved",
+	},
 	"time_off_invalid": {
 		"ky": "Дем алыш мезгили туура эмес",
 		"ru": "Некорректный период отдыха",

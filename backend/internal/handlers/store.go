@@ -96,15 +96,17 @@ func loadHours(ctx context.Context, db *pgxpool.Pool, masterID int64) ([]schedul
 }
 
 // loadBusy returns confirmed bookings and time off overlapping [from, to).
+// loadBusy returns confirmed bookings and time off overlapping [from, to),
+// leaving out the booking exceptBooking (0 for none) that is being moved.
 func loadBusy(ctx context.Context, q interface {
 	Query(context.Context, string, ...any) (pgx.Rows, error)
-}, masterID int64, from, to time.Time) ([]schedule.Busy, error) {
+}, masterID int64, from, to time.Time, exceptBooking int64) ([]schedule.Busy, error) {
 	rows, err := q.Query(ctx, `
 		SELECT starts_at, ends_at FROM bookings
-		 WHERE master_id = $1 AND status = 'confirmed' AND starts_at < $3 AND ends_at > $2
+		 WHERE master_id = $1 AND status = 'confirmed' AND starts_at < $3 AND ends_at > $2 AND id <> $4
 		UNION ALL
 		SELECT starts_at, ends_at FROM time_off
-		 WHERE master_id = $1 AND starts_at < $3 AND ends_at > $2`, masterID, from, to)
+		 WHERE master_id = $1 AND starts_at < $3 AND ends_at > $2`, masterID, from, to, exceptBooking)
 	if err != nil {
 		return nil, err
 	}
@@ -151,12 +153,13 @@ func slotsInput(m *models.Master, hours []schedule.Interval, busy []schedule.Bus
 }
 
 const bookingCols = `id, service_id, service_name, price, duration_min, client_name, client_phone,
-	client_note, client_locale, starts_at, ends_at, status, source, created_at`
+	client_note, client_locale, starts_at, ends_at, status, source, created_at, master_message, moved_from, cancel_token`
 
 func scanBooking(row pgx.Row) (*models.Booking, error) {
 	var b models.Booking
 	if err := row.Scan(&b.ID, &b.ServiceID, &b.ServiceName, &b.Price, &b.DurationMin, &b.ClientName,
-		&b.ClientPhone, &b.ClientNote, &b.ClientLocale, &b.StartsAt, &b.EndsAt, &b.Status, &b.Source, &b.CreatedAt); err != nil {
+		&b.ClientPhone, &b.ClientNote, &b.ClientLocale, &b.StartsAt, &b.EndsAt, &b.Status, &b.Source, &b.CreatedAt,
+		&b.MasterMessage, &b.MovedFrom, &b.ClientToken); err != nil {
 		return nil, err
 	}
 	return &b, nil
