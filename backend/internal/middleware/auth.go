@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"kaikio/internal/auth"
+	"kaikio/internal/httpx"
 )
 
 type contextKey string
@@ -19,13 +20,13 @@ func RequireAuth(secret string) func(http.Handler) http.Handler {
 			header := r.Header.Get("Authorization")
 			parts := strings.SplitN(header, " ", 2)
 			if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
-				http.Error(w, `{"error":"missing or invalid authorization header"}`, http.StatusUnauthorized)
+				httpx.Error(w, r, http.StatusUnauthorized, "unauthorized")
 				return
 			}
 
 			claims, err := auth.ParseToken(secret, parts[1])
 			if err != nil {
-				http.Error(w, `{"error":"invalid or expired token"}`, http.StatusUnauthorized)
+				httpx.Error(w, r, http.StatusUnauthorized, "token_invalid")
 				return
 			}
 
@@ -34,4 +35,9 @@ func RequireAuth(secret string) func(http.Handler) http.Handler {
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
+}
+
+func UserID(r *http.Request) int64 {
+	id, _ := r.Context().Value(UserIDKey).(int64)
+	return id
 }

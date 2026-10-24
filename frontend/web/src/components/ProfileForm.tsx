@@ -1,0 +1,117 @@
+import { useState, type FormEvent } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { api, type Lang, type Master, type MasterInput } from "../api";
+import { Button, Checkbox, ErrorText, Field, Input, Select, Textarea } from "./ui";
+
+const TRANSLIT: Record<string, string> = {
+  а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ё: "e", ж: "zh", з: "z", и: "i", й: "y", к: "k",
+  л: "l", м: "m", н: "n", ң: "ng", о: "o", ө: "o", п: "p", р: "r", с: "s", т: "t", у: "u", ү: "u",
+  ф: "f", х: "h", ц: "ts", ч: "ch", ш: "sh", щ: "sch", ъ: "", ы: "y", ь: "", э: "e", ю: "yu", я: "ya",
+};
+
+function slugify(s: string): string {
+  return [...s.toLowerCase()]
+    .map((c) => TRANSLIT[c] ?? c)
+    .join("")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40);
+}
+
+export default function ProfileForm({ master }: { master: Master | null }) {
+  const { t, i18n } = useTranslation();
+  const qc = useQueryClient();
+  const [form, setForm] = useState<MasterInput>({
+    display_name: master?.display_name ?? "",
+    slug: master?.slug ?? "",
+    phone: master?.phone ?? "",
+    address: master?.address ?? "",
+    bio: master?.bio ?? "",
+    locale: master?.locale ?? (i18n.language as Lang),
+    slot_step_min: master?.slot_step_min ?? 15,
+    is_published: master?.is_published ?? true,
+  });
+  const [slugTouched, setSlugTouched] = useState(!!master);
+  const [saved, setSaved] = useState(false);
+
+  const save = useMutation({
+    mutationFn: () => api.saveMaster({ ...form, slug: form.slug.trim().toLowerCase() }),
+    onSuccess: (m) => {
+      qc.setQueryData(["master"], m);
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2000);
+    },
+  });
+
+  const set = <K extends keyof MasterInput>(k: K, v: MasterInput[K]) => setForm((f) => ({ ...f, [k]: v }));
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    save.mutate();
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-4">
+      <Field label={t("display_name")}>
+        <Input
+          required
+          maxLength={100}
+          value={form.display_name}
+          onChange={(e) => {
+            set("display_name", e.target.value);
+            if (!slugTouched) set("slug", slugify(e.target.value));
+          }}
+        />
+      </Field>
+      <Field label={t("slug")}>
+        <div className="flex items-center gap-1">
+          <span className="text-slate-500">kaikio.com/</span>
+          <Input
+            required
+            pattern="[a-z0-9][a-z0-9\-]{1,38}[a-z0-9]"
+            autoCapitalize="off"
+            spellCheck={false}
+            value={form.slug}
+            onChange={(e) => {
+              setSlugTouched(true);
+              set("slug", e.target.value.toLowerCase());
+            }}
+          />
+        </div>
+      </Field>
+      <Field label={t("phone")}>
+        <Input type="tel" placeholder="+996 555 123 456" value={form.phone} onChange={(e) => set("phone", e.target.value)} />
+      </Field>
+      <Field label={t("address")}>
+        <Input maxLength={200} value={form.address} onChange={(e) => set("address", e.target.value)} />
+      </Field>
+      <Field label={t("bio")}>
+        <Textarea rows={3} maxLength={1000} value={form.bio} onChange={(e) => set("bio", e.target.value)} />
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label={t("locale")}>
+          <Select value={form.locale} onChange={(e) => set("locale", e.target.value as Lang)}>
+            <option value="ky">Кыргызча</option>
+            <option value="ru">Русский</option>
+            <option value="en">English</option>
+          </Select>
+        </Field>
+        <Field label={t("slot_step")}>
+          <Select value={form.slot_step_min} onChange={(e) => set("slot_step_min", Number(e.target.value))}>
+            {[5, 10, 15, 20, 30, 60].map((m) => (
+              <option key={m} value={m}>
+                {m} {t("minutes")}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </div>
+      <Checkbox label={t("published")} checked={form.is_published} onChange={(e) => set("is_published", e.target.checked)} />
+      <Button type="submit" disabled={save.isPending}>
+        {saved ? t("saved") : t("save")}
+      </Button>
+      <ErrorText error={save.error} />
+    </form>
+  );
+}

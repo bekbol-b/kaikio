@@ -1,0 +1,184 @@
+import i18n from "./i18n";
+
+// Types mirror the Go API in backend/internal/models.
+
+export type Lang = "ky" | "ru" | "en";
+
+export interface User {
+  id: number;
+  email: string;
+  locale: Lang;
+  created_at: string;
+}
+
+export interface Master {
+  id: number;
+  slug: string;
+  display_name: string;
+  bio: string;
+  phone: string;
+  address: string;
+  timezone: string;
+  locale: Lang;
+  slot_step_min: number;
+  booking_horizon_days: number;
+  min_notice_min: number;
+  is_published: boolean;
+}
+
+export type MasterInput = Pick<
+  Master,
+  "slug" | "display_name" | "bio" | "phone" | "address" | "locale" | "slot_step_min" | "is_published"
+>;
+
+export interface Service {
+  id: number;
+  name: string;
+  description: string;
+  price: number;
+  duration_min: number;
+  is_active: boolean;
+  sort_order: number;
+}
+
+export type ServiceInput = Omit<Service, "id">;
+
+export interface WorkingHours {
+  weekday: number; // ISO, 1 = Monday
+  start: string; // "HH:MM"
+  end: string;
+}
+
+export interface TimeOff {
+  id: number;
+  starts_at: string;
+  ends_at: string;
+  reason: string;
+}
+
+export interface Schedule {
+  timezone: string;
+  working_hours: WorkingHours[];
+  time_off: TimeOff[];
+}
+
+export type BookingStatus = "confirmed" | "cancelled_client" | "cancelled_master" | "completed" | "no_show";
+
+export interface Booking {
+  id: number;
+  service_id: number | null;
+  service_name: string;
+  price: number;
+  duration_min: number;
+  client_name: string;
+  client_phone: string;
+  client_note: string;
+  client_locale: Lang;
+  starts_at: string;
+  ends_at: string;
+  status: BookingStatus;
+  created_at: string;
+}
+
+export interface PublicMaster {
+  slug: string;
+  display_name: string;
+  bio: string;
+  phone: string;
+  address: string;
+  timezone: string;
+  locale: Lang;
+  services: Service[];
+}
+
+export interface DaySlots {
+  date: string;
+  slots: { time: string; starts_at: string }[];
+}
+
+export interface ClientBooking extends Booking {
+  cancel_token: string;
+  master_name: string;
+  master_slug: string;
+  address: string;
+  timezone: string;
+}
+
+export class ApiError extends Error {
+  constructor(public status: number, public code: string, message: string) {
+    super(message);
+  }
+}
+
+const TOKEN_KEY = "kaikio_token";
+
+export function getToken(): string | null {
+  try {
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setToken(token: string | null) {
+  try {
+    if (token) localStorage.setItem(TOKEN_KEY, token);
+    else localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // storage blocked: the session just won't survive a reload
+  }
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = { "X-Lang": i18n.language };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (res.status === 204) return undefined as T;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new ApiError(res.status, data.error ?? "internal", data.message ?? i18n.t("error_generic"));
+  }
+  return data as T;
+}
+
+export const api = {
+  register: (email: string, password: string, locale: string) =>
+    request<{ token: string; user: User }>("POST", "/api/register", { email, password, locale }),
+  login: (email: string, password: string) =>
+    request<{ token: string; user: User }>("POST", "/api/login", { email, password }),
+
+  master: () => request<Master>("GET", "/api/master"),
+  saveMaster: (m: MasterInput) => request<Master>("PUT", "/api/master", m),
+
+  services: () => request<Service[]>("GET", "/api/master/services"),
+  createService: (s: ServiceInput) => request<Service>("POST", "/api/master/services", s),
+  updateService: (id: number, s: ServiceInput) => request<Service>("PUT", `/api/master/services/${id}`, s),
+  deleteService: (id: number) => request<void>("DELETE", `/api/master/services/${id}`),
+
+  schedule: () => request<Schedule>("GET", "/api/master/schedule"),
+  saveHours: (working_hours: WorkingHours[]) =>
+    request<Schedule>("PUT", "/api/master/schedule/hours", { working_hours }),
+  addTimeOff: (starts_at: string, ends_at: string, reason: string) =>
+    request<TimeOff>("POST", "/api/master/time-off", { starts_at, ends_at, reason }),
+  deleteTimeOff: (id: number) => request<void>("DELETE", `/api/master/time-off/${id}`),
+
+  bookings: (from: string, to: string) => request<Booking[]>("GET", `/api/master/bookings?from=${from}&to=${to}`),
+  setBookingStatus: (id: number, status: BookingStatus) =>
+    request<Booking>("PATCH", `/api/master/bookings/${id}`, { status }),
+
+  publicMaster: (slug: string) => request<PublicMaster>("GET", `/api/public/masters/${encodeURIComponent(slug)}`),
+  slots: (slug: string, serviceId: number, date: string, days: number) =>
+    request<{ timezone: string; days: DaySlots[] }>(
+      "GET",
+      `/api/public/masters/${encodeURIComponent(slug)}/slots?service_id=${serviceId}&date=${date}&days=${days}`,
+    ),
+  book: (
+    slug: string,
+    b: { service_id: number; starts_at: string; client_name: string; client_phone: string; client_note: string; locale: string },
+  ) => request<ClientBooking>("POST", `/api/public/masters/${encodeURIComponent(slug)}/bookings`, b),
+  clientBooking: (token: string) => request<ClientBooking>("GET", `/api/public/bookings/${token}`),
+  cancelClientBooking: (token: string) => request<ClientBooking>("POST", `/api/public/bookings/${token}/cancel`),
+};
