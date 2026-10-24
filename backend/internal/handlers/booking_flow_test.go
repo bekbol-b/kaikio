@@ -146,6 +146,11 @@ func newTestEnv(t *testing.T) *testEnv {
 	mux.HandleFunc("GET /api/public/bookings/{token}", public.GetBooking)
 	mux.HandleFunc("POST /api/public/bookings/{token}/accept", public.AcceptBooking)
 	mux.HandleFunc("POST /api/public/bookings/{token}/reschedule", public.RescheduleBooking)
+	mux.HandleFunc("GET /api/public/bookings/{token}/messages", public.ListMessages)
+	mux.HandleFunc("POST /api/public/bookings/{token}/messages", public.SendMessage)
+	mux.Handle("GET /api/master/chats", authed(master.ListChats))
+	mux.Handle("GET /api/master/bookings/{id}/messages", authed(master.ListMessages))
+	mux.Handle("POST /api/master/bookings/{id}/messages", authed(master.SendMessage))
 
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)

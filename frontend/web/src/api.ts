@@ -292,6 +292,29 @@ export interface MyBooking {
   timezone: string;
 }
 
+/** A message in a booking's chat (#11). */
+export interface Message {
+  id: number;
+  author: "client" | "master";
+  body: string;
+  created_at: string;
+  /** When the other side saw it. */
+  read_at: string | null;
+}
+
+/** One booking's conversation in the cabinet. */
+export interface Chat {
+  booking_id: number;
+  client_name: string;
+  service_name: string;
+  starts_at: string;
+  status: BookingStatus;
+  last_author: "client" | "master";
+  last_body: string;
+  last_at: string;
+  unread: number;
+}
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { "X-Lang": i18n.language };
   // A FormData body (a photo upload) sets its own multipart Content-Type.
@@ -378,6 +401,9 @@ export const api = {
     request<Review>("PATCH", `/api/master/reviews/${id}`, change),
 
   clients: () => request<Client[]>("GET", "/api/master/clients"),
+  chats: () => request<Chat[]>("GET", "/api/master/chats"),
+  bookingMessages: (id: number) => request<Message[]>("GET", `/api/master/bookings/${id}/messages`),
+  sendBookingMessage: (id: number, body: string) => request<Message>("POST", `/api/master/bookings/${id}/messages`, { body }),
   client: (phone: string) =>
     request<{ client: Client; bookings: Booking[] }>("GET", `/api/master/clients/${encodeURIComponent(phone)}`),
   saveClientNote: (phone: string, note: string) =>
@@ -395,6 +421,9 @@ export const api = {
   ) => request<ClientBooking>("POST", `/api/public/masters/${encodeURIComponent(slug)}/bookings`, b),
   clientBooking: (token: string) => request<ClientBooking>("GET", `/api/public/bookings/${token}`),
   cancelClientBooking: (token: string) => request<ClientBooking>("POST", `/api/public/bookings/${token}/cancel`),
+  clientMessages: (token: string) => request<Message[]>("GET", `/api/public/bookings/${token}/messages`),
+  sendClientMessage: (token: string, body: string) =>
+    request<Message>("POST", `/api/public/bookings/${token}/messages`, { body }),
   acceptClientBooking: (token: string) => request<ClientBooking>("POST", `/api/public/bookings/${token}/accept`),
   reviewClientBooking: (token: string, rating: number, text: string) =>
     request<ClientBooking>("POST", `/api/public/bookings/${token}/review`, { rating, text }),

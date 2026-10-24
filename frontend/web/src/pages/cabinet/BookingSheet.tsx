@@ -96,6 +96,14 @@ export default function BookingSheet({ booking: b, tz, onClose }: { booking: Boo
             >
               WhatsApp
             </a>
+            <Link
+              to={`/messages/${b.id}`}
+              state={{ client_name: b.client_name, service_name: b.service_name, starts_at: b.starts_at }}
+              onClick={onClose}
+              className={buttonCls("secondary", "md", "flex-1 bg-paper hover:bg-paper/70")}
+            >
+              {t("chat_open")}
+            </Link>
           </div>
         </div>
 
