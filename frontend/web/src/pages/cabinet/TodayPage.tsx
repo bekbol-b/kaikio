@@ -3,7 +3,18 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, type Booking, type Schedule } from "../../api";
 import { Badge, ErrorText, Icon, PageTitle, Spinner, buttonCls, cx, EmptyState } from "../../components/ui";
-import { cycleWorks, fmtDuration, fmtMoney, fmtTime, fmtWeekdayDate, hhmm, isoWeekday, minuteOfDay, waNumber, ymd } from "../../time";
+import {
+  cycleWorks,
+  fmtDuration,
+  fmtMoney,
+  fmtTime,
+  fmtWeekdayDate,
+  hhmm,
+  isoWeekday,
+  minuteOfDay,
+  waNumber,
+  ymd,
+} from "../../time";
 import BookingSheet, { isCancelled, statusTone } from "./BookingSheet";
 import { CabinetTools, useMaster, useNewBooking } from "./CabinetLayout";
 import SetupCard from "./SetupCard";
@@ -86,16 +97,18 @@ export default function TodayPage() {
       {bookings.isPending ? (
         <Spinner />
       ) : (
-        <>
-          <div className="flex gap-6 px-5 pt-4">
-            <Stat value={String(active.length)} label={t("stat_bookings", { count: active.length })} />
-            <Stat value={fmtMoney(earned)} label={t("stat_earned")} />
-            <Stat value={fmtMoney(ahead)} label={t("stat_ahead")} muted />
-          </div>
+        // On a computer: the day's list on the left, the next client and the money on the right.
+        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-x-10 lg:px-5 lg:pt-6">
+          <aside className="lg:sticky lg:top-6 lg:col-start-2 lg:row-start-1 lg:flex lg:flex-col-reverse">
+            <div className="flex gap-6 px-5 pt-4 lg:mt-4 lg:grid lg:grid-cols-2 lg:gap-4 lg:rounded-2xl lg:bg-surface lg:p-5">
+              <Stat value={String(active.length)} label={t("stat_bookings", { count: active.length })} />
+              <Stat value={fmtMoney(earned)} label={t("stat_earned")} />
+              <Stat value={fmtMoney(ahead)} label={t("stat_ahead")} muted />
+            </div>
+            {next && <NextCard booking={next} tz={tz} now={now} onOpen={() => setOpen(next)} />}
+          </aside>
 
-          {next && <NextCard booking={next} tz={tz} now={now} onOpen={() => setOpen(next)} />}
-
-          <div className="flex flex-col px-5 pt-4">
+          <div className="flex flex-col px-5 pt-4 lg:col-start-1 lg:row-start-1 lg:px-0 lg:pt-0">
             <ErrorText error={bookings.error} />
             {freeMin > 0 && <p className="pb-1 text-[13px] text-muted">{t("free_left", { time: fmtDuration(freeMin) })}</p>}
             {rows.length === 0 && <EmptyState>{t("today_empty")}</EmptyState>}
@@ -117,7 +130,7 @@ export default function TodayPage() {
               ),
             )}
           </div>
-        </>
+        </div>
       )}
 
       {open && <BookingSheet booking={open} tz={tz} onClose={() => setOpen(null)} />}
@@ -139,7 +152,7 @@ function NextCard({ booking: b, tz, now, onOpen }: { booking: Booking; tz: strin
   const diff = Math.round((new Date(b.starts_at).getTime() - now.getTime()) / 60_000);
   const when = diff <= 0 ? t("next_now") : t("next_in", { time: fmtDuration(diff) });
   return (
-    <div className="mx-5 mt-5 flex flex-col gap-2.5 rounded-2xl bg-accent p-4">
+    <div className="mx-5 mt-5 flex flex-col gap-2.5 rounded-2xl bg-accent p-4 lg:mx-0 lg:mt-0 lg:p-5">
       <button type="button" onClick={onOpen} className="flex cursor-pointer flex-col gap-2.5 text-left">
         <span className="flex items-baseline justify-between">
           <span className="text-[13px]">{when}</span>

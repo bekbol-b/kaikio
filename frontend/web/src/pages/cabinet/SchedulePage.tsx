@@ -38,10 +38,10 @@ export default function SchedulePage() {
   const schedule = useQuery({ queryKey: ["schedule"], queryFn: api.schedule });
   return (
     <div className="flex flex-col pb-6">
-      <div className="px-5 pt-4">
+      <div className="px-5 pt-4 lg:hidden">
         <IconButton icon="back" label={t("back")} to="/profile" />
       </div>
-      <h1 className="display px-5 pt-5 text-[32px]">{t("working_hours")}</h1>
+      <h1 className="display px-5 pt-5 text-[32px] lg:pt-7 lg:text-[40px]">{t("working_hours")}</h1>
       {schedule.isPending && <Spinner />}
       <div className="px-5">
         <ErrorText error={schedule.error} />
@@ -97,8 +97,8 @@ function HoursForm({ schedule }: { schedule: Schedule }) {
         template,
         cycle,
         // A shift works the same hours whatever the weekday.
-        working_hours: (shift ? Object.keys(week).map((d) => [d, week[1]] as const) : Object.entries(week)).flatMap(
-          ([d, ivs]) => ivs.map((iv) => ({ weekday: Number(d), start: iv.start, end: iv.end === "23:59" ? "24:00" : iv.end })),
+        working_hours: (shift ? Object.keys(week).map((d) => [d, week[1]] as const) : Object.entries(week)).flatMap(([d, ivs]) =>
+          ivs.map((iv) => ({ weekday: Number(d), start: iv.start, end: iv.end === "23:59" ? "24:00" : iv.end })),
         ),
       }),
     onSuccess: (s) => {
@@ -130,7 +130,14 @@ function HoursForm({ schedule }: { schedule: Schedule }) {
     <form onSubmit={onSubmit} className="flex flex-col px-5 pt-5">
       <div className="flex gap-1.5" role="radiogroup" aria-label={t("schedule_template")}>
         {TEMPLATES.map((tpl) => (
-          <Chip key={tpl} className="min-w-0 flex-auto px-2.5" role="radio" aria-checked={template === tpl} active={template === tpl} onClick={() => pick(tpl)}>
+          <Chip
+            key={tpl}
+            className="min-w-0 flex-auto px-2.5"
+            role="radio"
+            aria-checked={template === tpl}
+            active={template === tpl}
+            onClick={() => pick(tpl)}
+          >
             {t(`tpl_${tpl.replace("/", "")}`)}
           </Chip>
         ))}

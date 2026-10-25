@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { NavLink } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, type Client } from "../../api";
-import { Chip, ErrorText, Icon, Initial, PageTitle, Spinner, EmptyState } from "../../components/ui";
+import { Chip, ErrorText, Icon, Initial, PageTitle, Spinner, EmptyState, cx } from "../../components/ui";
 import { fmtDayMonth, fmtMoney } from "../../time";
 import { useMaster } from "./CabinetLayout";
 
@@ -55,7 +55,7 @@ export default function ClientsPage() {
         </label>
       </div>
 
-      <div className="scroll-x no-scrollbar flex gap-1.5 overflow-x-auto px-5 pt-3">
+      <div className="scroll-x no-scrollbar flex gap-1.5 overflow-x-auto px-5 pt-3 lg:flex-wrap lg:overflow-visible">
         {FILTERS.map((f) => (
           <Chip key={f} active={filter === f} onClick={() => setFilter(f)}>
             {t(`filter_${f}`)}
@@ -82,10 +82,15 @@ export default function ClientsPage() {
           <p className="py-10 text-center text-[15px] text-muted">{t("nothing_found")}</p>
         )}
         {list.map((c) => (
-          <Link
+          <NavLink
             key={c.phone}
             to={`/clients/${encodeURIComponent(c.phone)}`}
-            className="flex min-h-[68px] items-center gap-3 border-b border-line py-2.5"
+            className={({ isActive }) =>
+              cx(
+                "flex min-h-[68px] items-center gap-3 border-b border-line py-2.5 lg:rounded-xl lg:px-3",
+                isActive && "lg:bg-chip",
+              )
+            }
           >
             <Initial name={c.name} />
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -102,7 +107,7 @@ export default function ClientsPage() {
               <span className="text-sm whitespace-nowrap">{fmtMoney(c.spent, true)}</span>
               <span className="text-xs whitespace-nowrap text-muted">{t("visits_n", { count: c.visits })}</span>
             </span>
-          </Link>
+          </NavLink>
         ))}
       </div>
     </>

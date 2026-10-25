@@ -10,6 +10,7 @@ import { applyTheme } from "./theme";
 import LoginPage from "./pages/LoginPage";
 import { ConfirmEmailPage, ForgotPage, ResetPage } from "./pages/PasswordPages";
 import CabinetLayout from "./pages/cabinet/CabinetLayout";
+import Split from "./pages/cabinet/Split";
 import TodayPage from "./pages/cabinet/TodayPage";
 import CalendarPage from "./pages/cabinet/CalendarPage";
 import ClientsPage from "./pages/cabinet/ClientsPage";
@@ -60,8 +61,11 @@ createRoot(document.getElementById("root")!).render(
           <Route path="/" element={<CabinetLayout />}>
             <Route index element={<TodayPage />} />
             <Route path="calendar" element={<CalendarPage />} />
-            <Route path="clients" element={<ClientsPage />} />
-            <Route path="clients/:phone" element={<ClientPage />} />
+            <Route path="clients" element={<Split list={<ClientsPage />} empty="split_client" />} />
+            <Route
+              path="clients/:phone"
+              element={<Split list={<ClientsPage />} detail={<ClientPage />} empty="split_client" />}
+            />
             <Route path="services" element={<ServicesPage />} />
             <Route path="profile" element={<ProfilePage />} />
             <Route path="schedule" element={<SchedulePage />} />
@@ -69,8 +73,8 @@ createRoot(document.getElementById("root")!).render(
             <Route path="reviews" element={<ReviewsPage />} />
             <Route path="share" element={<SharePage />} />
             <Route path="account" element={<AccountPage />} />
-            <Route path="messages" element={<ChatsPage />} />
-            <Route path="messages/:id" element={<ChatPage />} />
+            <Route path="messages" element={<Split list={<ChatsPage />} empty="split_chat" />} />
+            <Route path="messages/:id" element={<Split list={<ChatsPage />} detail={<ChatPage />} empty="split_chat" />} />
           </Route>
           <Route path="/b/:token" element={<DonePage />} />
           <Route path="/my" element={<MyPage />} />

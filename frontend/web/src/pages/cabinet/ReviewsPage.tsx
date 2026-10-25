@@ -25,10 +25,10 @@ export default function ReviewsPage() {
 
   return (
     <div className="flex flex-col pb-6">
-      <div className="px-5 pt-4">
+      <div className="px-5 pt-4 lg:hidden">
         <IconButton icon="back" label={t("back")} to="/profile" />
       </div>
-      <h1 className="display px-5 pt-5 text-[32px]">{t("reviews_title")}</h1>
+      <h1 className="display px-5 pt-5 text-[32px] lg:pt-7 lg:text-[40px]">{t("reviews_title")}</h1>
       {list.isPending && <Spinner />}
       <div className="px-5">
         <ErrorText error={list.error} />
