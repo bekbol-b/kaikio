@@ -1,4 +1,7 @@
-// Package schedule computes which start times a client can book.
+// Package schedule is the master's working time: weekly hours, shift cycles,
+// time off, and from them the start times a client can book. The slot
+// calculation in this file is pure; Service (service.go) loads what it needs
+// through Repo. No HTTP or SQL here (ADR 0011).
 package schedule
 
 import (

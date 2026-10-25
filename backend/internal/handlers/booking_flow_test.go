@@ -18,6 +18,7 @@ import (
 	"kaikio/internal/db"
 	"kaikio/internal/mail"
 	"kaikio/internal/middleware"
+	"kaikio/internal/schedule"
 	"kaikio/internal/storage"
 	"kaikio/internal/store/postgres"
 )
@@ -100,10 +101,12 @@ func newTestEnv(t *testing.T) *testEnv {
 	notify := &Notifier{DB: pool, Bot: bot, BotName: "kaikio_test_bot", PublicURL: "https://kaikio.com", AppURL: "https://app.kaikio.com"}
 	master.Notify = notify
 	public.Notify = notify
-	bookings := &booking.Service{Repo: postgres.NewBookingRepo(pool), Slots: Slots{DB: pool}}
+	hours := &schedule.Service{Repo: postgres.NewScheduleRepo(pool)}
+	bookings := &booking.Service{Repo: postgres.NewBookingRepo(pool), Slots: hours}
 	master.Bookings, public.Bookings = bookings, bookings
 	services := &catalog.Service{Repo: postgres.NewCatalogRepo(pool)}
 	master.Catalog, public.Catalog = services, services
+	master.Schedule, public.Schedule = hours, hours
 	shell := appShell(t)
 	page := NewPageHandler(pool, func(context.Context) (string, error) { return shell, nil }, "https://kaikio.com")
 	page.Catalog = services

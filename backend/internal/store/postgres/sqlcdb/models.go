@@ -111,7 +111,7 @@ type Master struct {
 	ScheduleTemplate   string
 	CycleOn            *int16
 	CycleOff           *int16
-	CycleStart         pgtype.Date
+	CycleStart         *time.Time
 	TelegramChatID     *int64
 	TelegramLinkCode   *string
 	About              []byte

@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"strconv"
@@ -27,6 +26,7 @@ type PublicHandler struct {
 	Notify   *Notifier
 	Bookings *booking.Service
 	Catalog  *catalog.Service
+	Schedule *schedule.Service
 }
 
 func NewPublicHandler(db *pgxpool.Pool) *PublicHandler {
@@ -138,8 +138,7 @@ func (h *PublicHandler) GetSlots(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	loc := masterLoc(m)
-	now := time.Now()
-	today := now.In(loc)
+	today := time.Now().In(loc)
 	start := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, loc)
 	if d := q.Get("date"); d != "" {
 		parsed, err := time.ParseInLocation("2006-01-02", d, loc)
@@ -158,27 +157,15 @@ func (h *PublicHandler) GetSlots(w http.ResponseWriter, r *http.Request) {
 		}
 		days = n
 	}
-	end := start.AddDate(0, 0, days)
-
-	ctx := r.Context()
-	hours, err := loadHours(ctx, h.DB, m.ID)
+	slotDays, err := h.Schedule.Days(r.Context(), m.ID, s.DurationMin, start, days)
 	if err != nil {
 		httpx.Internal(w, r, err)
 		return
 	}
-	busy, err := loadBusy(ctx, h.DB, m.ID, start, end, 0)
-	if err != nil {
-		httpx.Internal(w, r, err)
-		return
-	}
-	in := slotsInput(m, hours, busy, s.DurationMin, now)
-
 	out := make([]daySlots, 0, days)
-	for d := start; d.Before(end); d = d.AddDate(0, 0, 1) {
-		in.Date = d
-		ds := daySlots{Date: d.Format("2006-01-02"), Slots: []slot{}}
-		ds.Open, ds.Busy = schedule.DayLoad(in)
-		for _, t := range schedule.Slots(in) {
+	for _, d := range slotDays {
+		ds := daySlots{Date: d.Date.Format(time.DateOnly), Slots: []slot{}, Open: d.Open, Busy: d.Busy}
+		for _, t := range d.Slots {
 			ds.Slots = append(ds.Slots, slot{Time: t.In(loc).Format("15:04"), StartsAt: t})
 		}
 		out = append(out, ds)
@@ -335,28 +322,6 @@ func (h *PublicHandler) CancelBooking(w http.ResponseWriter, r *http.Request) {
 		h.Notify.Notify(id, evClientCancel, time.Time{})
 	}
 	h.GetBooking(w, r)
-}
-
-// Slots is booking.Slots on the master's schedule.
-type Slots struct {
-	DB *pgxpool.Pool
-}
-
-func (sl Slots) Fits(ctx context.Context, masterID int64, durationMin int, startsAt time.Time, except int64) (bool, error) {
-	m, err := scanMaster(sl.DB.QueryRow(ctx, `SELECT `+masterCols+` FROM masters WHERE id = $1`, masterID))
-	if err != nil {
-		return false, err
-	}
-	hours, err := loadHours(ctx, sl.DB, m.ID)
-	if err != nil {
-		return false, err
-	}
-	endsAt := startsAt.Add(time.Duration(durationMin) * time.Minute)
-	busy, err := loadBusy(ctx, sl.DB, m.ID, startsAt.Add(-24*time.Hour), endsAt.Add(24*time.Hour), except)
-	if err != nil {
-		return false, err
-	}
-	return schedule.Fits(slotsInput(m, hours, busy, durationMin, time.Now()), startsAt), nil
 }
 
 // AcceptBooking is the client agreeing to the time the master moved their booking to.

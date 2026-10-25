@@ -19,6 +19,7 @@ import (
 	"kaikio/internal/handlers"
 	"kaikio/internal/mail"
 	"kaikio/internal/middleware"
+	"kaikio/internal/schedule"
 	"kaikio/internal/storage"
 	"kaikio/internal/store/postgres"
 	"kaikio/internal/telegram"
@@ -81,15 +82,18 @@ func main() {
 	master := handlers.NewMasterHandler(pool)
 	master.Photos = photos
 	master.Notify = notify
-	bookings := &booking.Service{Repo: postgres.NewBookingRepo(pool), Slots: handlers.Slots{DB: pool}}
+	hours := &schedule.Service{Repo: postgres.NewScheduleRepo(pool)}
+	bookings := &booking.Service{Repo: postgres.NewBookingRepo(pool), Slots: hours}
 	master.Bookings = bookings
 	services := &catalog.Service{Repo: postgres.NewCatalogRepo(pool)}
 	master.Catalog = services
+	master.Schedule = hours
 	public := handlers.NewPublicHandler(pool)
 	public.Photos = photos
 	public.Notify = notify
 	public.Bookings = bookings
 	public.Catalog = services
+	public.Schedule = hours
 	page := handlers.NewPageHandler(pool, handlers.CachedShell(cfg.WebIndexURL), cfg.PublicURL)
 	page.Catalog = services
 	requireAuth := middleware.RequireAuth(cfg.JWTSecret, pool)
