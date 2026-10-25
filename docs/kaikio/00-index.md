@@ -93,16 +93,16 @@ docs/kaikio/
 
 | ID | Функция | Категория | Точка входа | Статус | Описание |
 |---|---|---|---|---|---|
-| BKG-01 | Онлайн-запись клиентом | API + UI | `POST /api/public/masters/{slug}/bookings`; экран `/:slug` | не начато | [booking/online-booking.md](04-features/booking/online-booking.md) |
-| BKG-02 | Ручная запись мастером | API + UI | `POST /api/master/bookings`; `NewBookingSheet` | не начато | [booking/manual-booking.md](04-features/booking/manual-booking.md) |
-| BKG-03 | Список записей мастера | API | `GET /api/master/bookings` | не начато | [booking/master-bookings-list.md](04-features/booking/master-bookings-list.md) |
-| BKG-04 | Смена статуса мастером | API + UI | `PATCH /api/master/bookings/{id}`; `BookingSheet` | не начато | [booking/status-by-master.md](04-features/booking/status-by-master.md) |
-| BKG-05 | Перенос записи мастером | API + UI | `POST /api/master/bookings/{id}/move`; `BookingSheet` | не начато | [booking/move-by-master.md](04-features/booking/move-by-master.md) |
-| BKG-06 | Страница записи у клиента | API + UI | `GET /api/public/bookings/{token}`; экран `/b/:token` | не начато | [booking/client-booking-page.md](04-features/booking/client-booking-page.md) |
-| BKG-07 | Отмена записи клиентом | API + UI | `POST /api/public/bookings/{token}/cancel` | не начато | [booking/cancel-by-client.md](04-features/booking/cancel-by-client.md) |
-| BKG-08 | Согласие клиента с переносом | API + UI | `POST /api/public/bookings/{token}/accept` | не начато | [booking/accept-move.md](04-features/booking/accept-move.md) |
-| BKG-09 | Перенос записи клиентом | API + UI | `POST /api/public/bookings/{token}/reschedule`; экран `/:slug?move=` | не начато | [booking/reschedule-by-client.md](04-features/booking/reschedule-by-client.md) |
-| BKG-10 | Журнал событий записи | Данные | `booking.Service` → `Repo.AddEvent` | не начато | [booking/booking-history.md](04-features/booking/booking-history.md) |
+| BKG-01 | Онлайн-запись клиентом | API + UI | `POST /api/public/masters/{slug}/bookings`; экран `/:slug` | готово | [booking/online-booking.md](04-features/booking/online-booking.md) |
+| BKG-02 | Ручная запись мастером | API + UI | `POST /api/master/bookings`; `NewBookingSheet` | готово | [booking/manual-booking.md](04-features/booking/manual-booking.md) |
+| BKG-03 | Список записей мастера | API | `GET /api/master/bookings` | готово | [booking/master-bookings-list.md](04-features/booking/master-bookings-list.md) |
+| BKG-04 | Смена статуса мастером | API + UI | `PATCH /api/master/bookings/{id}`; `BookingSheet` | готово | [booking/status-by-master.md](04-features/booking/status-by-master.md) |
+| BKG-05 | Перенос записи мастером | API + UI | `POST /api/master/bookings/{id}/move`; `BookingSheet` | готово | [booking/move-by-master.md](04-features/booking/move-by-master.md) |
+| BKG-06 | Страница записи у клиента | API + UI | `GET /api/public/bookings/{token}`; экран `/b/:token` | готово | [booking/client-booking-page.md](04-features/booking/client-booking-page.md) |
+| BKG-07 | Отмена записи клиентом | API + UI | `POST /api/public/bookings/{token}/cancel` | готово | [booking/cancel-by-client.md](04-features/booking/cancel-by-client.md) |
+| BKG-08 | Согласие клиента с переносом | API + UI | `POST /api/public/bookings/{token}/accept` | готово | [booking/accept-move.md](04-features/booking/accept-move.md) |
+| BKG-09 | Перенос записи клиентом | API + UI | `POST /api/public/bookings/{token}/reschedule`; экран `/:slug?move=` | готово | [booking/reschedule-by-client.md](04-features/booking/reschedule-by-client.md) |
+| BKG-10 | Журнал событий записи | Данные | `booking.Service` → `Repo.AddEvent` | готово | [booking/booking-history.md](04-features/booking/booking-history.md) |
 
 ### Клиентская база
 

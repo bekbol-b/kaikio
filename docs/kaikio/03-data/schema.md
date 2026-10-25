@@ -400,7 +400,7 @@ erDiagram
 - **Кто читает.** BKG-03, BKG-06, CLI-01, CLI-02, ACC-02, CHT-01, CHT-02, REV-02, SCH-03 (`BusyPeriods`), TG-04, TG-05.
 - **Жизненный цикл.** Создаётся в статусе `confirmed`. Переходы статусов описаны в [booking/README.md](../04-features/booking/README.md). Записи не удаляются через API.
 - **Инварианты.**
-  - Подтверждённые записи мастера не пересекаются (`bookings_no_overlap`). Это единственная защита от двойного бронирования в гонке, проверка слотов в коде идёт до транзакции.
+  - Подтверждённые записи мастера не пересекаются (`bookings_no_overlap`). Это единственная защита от двойного бронирования в гонке: проверка слотов в коде читает базу вне транзакции записи (раздел «Защита от двойной записи»).
   - `staff_id` и `client_id` принадлежат тому же мастеру (составные FK).
   - `ends_at = starts_at + duration_min` держит код (`booking.Service`), база это не проверяет.
   - `client_name` и `client_phone` в записи дублируют `clients.name` и `clients.phone` ([decisions.md](decisions.md)).
@@ -660,7 +660,7 @@ FK `reviews_booking_id_master_id_fkey (booking_id, master_id)` → `bookings(id,
 
 ### Защита от двойной записи
 
-**Факт.** Свободное ли время, проверяется по слотам в `booking.Service.Create` и `RescheduleByClient` до открытия транзакции. Между проверкой и вставкой время может занять другой запрос. Тогда вставка падает на `bookings_no_overlap` с кодом `23P01`, а `bookingErr` (`store/postgres/booking.go`) превращает его в `booking.ErrSlotTaken`, и клиент получает ответ 409 `slot_unavailable`.
+**Факт.** Свободное ли время, проверяется по слотам (`Slots.Fits`). В `booking.Service.Create` проверка идёт до открытия транзакции. В `RescheduleByClient` она вызывается внутри `InTx`, после блокировки строки, но `schedule.Service` читает через свой пул соединений, то есть вне транзакции записи и её снимка. В обоих случаях между проверкой и изменением время может занять другой запрос. Тогда вставка или обновление падает на `bookings_no_overlap` с кодом `23P01`, а `bookingErr` (`store/postgres/booking.go`) превращает его в `booking.ErrSlotTaken`, и клиент получает ответ 409 `slot_unavailable`.
 
 **Факт.** Перенос мастером (`MoveByMaster`) не проверяет рабочие часы и выходные, но тоже упирается в `bookings_no_overlap`.
 
