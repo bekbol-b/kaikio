@@ -116,9 +116,9 @@ docs/kaikio/
 
 | ID | Функция | Категория | Точка входа | Статус | Описание |
 |---|---|---|---|---|---|
-| REV-01 | Отзывы и рейтинг на публичной странице | API + UI | `GET /api/public/masters/{slug}/reviews`; блок отзывов в `GET /api/public/masters/{slug}` | не начато | [reviews/public-reviews.md](04-features/reviews/public-reviews.md) |
-| REV-02 | Отзыв клиента | API + UI | `POST /api/public/bookings/{token}/review`; `ReviewForm` на `/b/:token` | не начато | [reviews/leave-review.md](04-features/reviews/leave-review.md) |
-| REV-03 | Ответ мастера и скрытие отзыва | API + UI | `GET /api/master/reviews`, `PATCH /api/master/reviews/{id}`; экран `/reviews` | не начато | [reviews/moderate-reviews.md](04-features/reviews/moderate-reviews.md) |
+| REV-01 | Отзывы и рейтинг на публичной странице | API + UI | `GET /api/public/masters/{slug}/reviews`; блок отзывов в `GET /api/public/masters/{slug}` | готово | [reviews/public-reviews.md](04-features/reviews/public-reviews.md) |
+| REV-02 | Отзыв клиента | API + UI | `POST /api/public/bookings/{token}/review`; `ReviewForm` на `/b/:token` | готово | [reviews/leave-review.md](04-features/reviews/leave-review.md) |
+| REV-03 | Ответ мастера и скрытие отзыва | API + UI | `GET /api/master/reviews`, `PATCH /api/master/reviews/{id}`; экран `/reviews` | готово | [reviews/moderate-reviews.md](04-features/reviews/moderate-reviews.md) |
 
 ### Фото работ
 
