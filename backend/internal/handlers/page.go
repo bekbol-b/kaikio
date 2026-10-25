@@ -7,6 +7,7 @@ import (
 	"html"
 	"io"
 	"log"
+	"log/slog"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -58,12 +59,15 @@ func (h *PageHandler) MasterPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
+		// Without the preview the page still works: the app loads the master itself.
+		slog.ErrorContext(r.Context(), "page master", "err", err)
+		io.WriteString(w, shell)
 		return
 	}
 	services, err := listServices(r.Context(), h.DB, m.ID, true)
 	if err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
+		slog.ErrorContext(r.Context(), "page services", "err", err)
+		io.WriteString(w, shell)
 		return
 	}
 	io.WriteString(w, withPreview(shell, preview(m, services, h.PublicURL)))

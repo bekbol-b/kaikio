@@ -41,6 +41,7 @@ Kaikio — монорепо из Go API, React-приложения и стат�
 - `internal/storage` — файлы (фото работ мастеров) за интерфейсом `Store`; сейчас `Disk` в `PHOTOS_DIR`, потом R2 ([ADR 0008](adr/0008-photo-storage.md)).
 - `internal/telegram` — Bot API по HTTP без библиотек: отправка и long polling (`getUpdates`). `handlers/notify.go` решает, кому и что писать, и раз в минуту шлёт напоминания ([ADR 0009](adr/0009-telegram-bot.md)). Без `TELEGRAM_BOT_TOKEN` пишет в лог.
 - `internal/db` — подключение и простой раннер миграций (`schema_migrations`).
+- Логи — `log/slog` (`LOG_FORMAT=text|json`). `middleware.Log` даёт запросу id (CF-Ray или случайный), пишет строку на запрос с маршрутом, а не путём (в путях токены записей), и превращает панику в 500. Ошибка 500 отдаётся только через `httpx.Internal`, который пишет её в лог. По SIGTERM сервер дожидается текущих запросов и сообщений Telegram.
 
 ## Ключевые решения
 

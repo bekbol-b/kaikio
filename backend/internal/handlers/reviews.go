@@ -138,7 +138,7 @@ func (h *PublicHandler) ListReviews(w http.ResponseWriter, r *http.Request) {
 	}
 	reviews, more, err := listReviews(r.Context(), h.DB, m.ID, beforeParam(r), reviewsPage, true)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	httpx.JSON(w, http.StatusOK, map[string]any{"reviews": reviews, "more": more})
@@ -185,7 +185,7 @@ func (h *PublicHandler) CreateReview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	if b.ReviewRating != nil {
@@ -204,7 +204,7 @@ func (h *PublicHandler) CreateReview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	h.writeBooking(w, r, http.StatusCreated)
@@ -219,12 +219,12 @@ func (h *MasterHandler) ListReviews(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	rating, err := ratingSummary(ctx, h.DB, m.ID)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	reviews, more, err := listReviews(ctx, h.DB, m.ID, beforeParam(r), reviewsPage, false)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	httpx.JSON(w, http.StatusOK, map[string]any{"rating": rating, "reviews": reviews, "more": more})
@@ -264,7 +264,7 @@ func (h *MasterHandler) UpdateReview(w http.ResponseWriter, r *http.Request) {
 		hidden_reason = CASE WHEN $4::text IS NULL THEN hidden_reason ELSE NULLIF($4, '') END
 		WHERE id = $1 AND master_id = $2`, id, m.ID, req.Reply, req.HiddenReason)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	if tag.RowsAffected() == 0 {
@@ -273,7 +273,7 @@ func (h *MasterHandler) UpdateReview(w http.ResponseWriter, r *http.Request) {
 	}
 	v, err := scanReview(h.DB.QueryRow(ctx, reviewSelect+` WHERE r.id = $1`, id))
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	httpx.JSON(w, http.StatusOK, v)

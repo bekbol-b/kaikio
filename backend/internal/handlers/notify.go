@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -25,6 +26,8 @@ type Notifier struct {
 	BotName   string
 	PublicURL string // kaikio.com, for the client's booking link
 	AppURL    string // app.kaikio.com, for the master's calendar
+
+	sending sync.WaitGroup // messages from Notify still on their way
 }
 
 type event string
@@ -75,13 +78,23 @@ func (n *Notifier) Notify(bookingID int64, ev event, old time.Time) {
 	if n == nil || n.Bot == nil {
 		return
 	}
+	n.sending.Add(1)
 	go func() {
+		defer n.sending.Done()
 		ctx, cancel := context.WithTimeout(context.Background(), notifyTimeout)
 		defer cancel()
 		if err := n.notify(ctx, bookingID, ev, old); err != nil {
 			log.Printf("notify booking %d %s: %v", bookingID, ev, err)
 		}
 	}()
+}
+
+// Wait blocks until the messages Notify started have been sent or have
+// failed, so a shutdown doesn't drop them.
+func (n *Notifier) Wait() {
+	if n != nil {
+		n.sending.Wait()
+	}
 }
 
 func (n *Notifier) notify(ctx context.Context, bookingID int64, ev event, old time.Time) error {
@@ -303,7 +316,7 @@ func (h *MasterHandler) GetTelegram(w http.ResponseWriter, r *http.Request) {
 	}
 	var connected bool
 	if err := h.DB.QueryRow(r.Context(), `SELECT telegram_chat_id IS NOT NULL FROM masters WHERE id = $1`, m.ID).Scan(&connected); err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	httpx.JSON(w, http.StatusOK, map[string]any{"bot": h.botName(), "connected": connected})
@@ -328,7 +341,7 @@ func (h *MasterHandler) LinkTelegram(w http.ResponseWriter, r *http.Request) {
 	}
 	code := newToken()
 	if _, err := h.DB.Exec(r.Context(), `UPDATE masters SET telegram_link_code = $2 WHERE id = $1`, m.ID, code); err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	httpx.JSON(w, http.StatusOK, map[string]string{"url": "https://t.me/" + h.botName() + "?start=m_" + code})
@@ -340,7 +353,7 @@ func (h *MasterHandler) UnlinkTelegram(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := h.DB.Exec(r.Context(), `UPDATE masters SET telegram_chat_id = NULL, telegram_link_code = NULL WHERE id = $1`, m.ID); err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

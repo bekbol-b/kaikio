@@ -43,13 +43,13 @@ func (h *PublicHandler) StartClientLogin(w http.ResponseWriter, r *http.Request)
 	// Old attempts and sessions go here, so neither table grows forever.
 	if _, err := h.DB.Exec(r.Context(), `WITH a AS (DELETE FROM client_logins WHERE created_at < now() - interval '1 day')
 		DELETE FROM client_sessions WHERE expires_at < now()`); err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	code := newToken()
 	secret, hash := auth.NewResetToken()
 	if _, err := h.DB.Exec(r.Context(), `INSERT INTO client_logins (code, secret_hash) VALUES ($1, $2)`, code, hash); err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	httpx.JSON(w, http.StatusCreated, map[string]string{
@@ -73,7 +73,7 @@ func (h *PublicHandler) CheckClientLogin(w http.ResponseWriter, r *http.Request)
 	ctx := r.Context()
 	tx, err := h.DB.Begin(ctx)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	defer tx.Rollback(ctx)
@@ -87,7 +87,7 @@ func (h *PublicHandler) CheckClientLogin(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	if phone == nil || chat == nil {
@@ -99,7 +99,7 @@ func (h *PublicHandler) CheckClientLogin(w http.ResponseWriter, r *http.Request)
 	_, err2 := tx.Exec(ctx, `INSERT INTO client_sessions (token_hash, phone, chat_id, expires_at) VALUES ($1, $2, $3, $4)`,
 		hash, *phone, *chat, time.Now().Add(clientSessionTTL))
 	if err := errors.Join(err1, err2, tx.Commit(ctx)); err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	httpx.JSON(w, http.StatusOK, map[string]string{"token": token, "phone": *phone})
@@ -132,7 +132,7 @@ func (h *PublicHandler) session(ctx context.Context, r *http.Request) (*clientSe
 func (h *PublicHandler) requireSession(w http.ResponseWriter, r *http.Request) *clientSession {
 	s, err := h.session(r.Context(), r)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return nil
 	}
 	if s == nil {
@@ -152,7 +152,7 @@ func (h *PublicHandler) ClientMe(w http.ResponseWriter, r *http.Request) {
 	err := h.DB.QueryRow(r.Context(), `SELECT client_name FROM bookings WHERE client_phone = $1
 		ORDER BY created_at DESC LIMIT 1`, s.phone).Scan(&name)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	httpx.JSON(w, http.StatusOK, map[string]string{"phone": s.phone, "name": name})
@@ -187,7 +187,7 @@ func (h *PublicHandler) ClientBookings(w http.ResponseWriter, r *http.Request) {
 		FROM bookings b JOIN masters m ON m.id = b.master_id
 		WHERE b.client_phone = $1 ORDER BY b.starts_at DESC LIMIT $2`, s.phone, clientBookingsLimit)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -196,13 +196,13 @@ func (h *PublicHandler) ClientBookings(w http.ResponseWriter, r *http.Request) {
 		var b ClientBooking
 		if err := rows.Scan(&b.ServiceID, &b.ServiceName, &b.Price, &b.StartsAt, &b.EndsAt, &b.Status,
 			&b.CancelToken, &b.MasterName, &b.MasterSlug, &b.Address, &b.Timezone); err != nil {
-			httpx.Error(w, r, http.StatusInternalServerError, "internal")
+			httpx.Internal(w, r, err)
 			return
 		}
 		list = append(list, b)
 	}
 	if rows.Err() != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, rows.Err())
 		return
 	}
 	httpx.JSON(w, http.StatusOK, list)
@@ -211,7 +211,7 @@ func (h *PublicHandler) ClientBookings(w http.ResponseWriter, r *http.Request) {
 func (h *PublicHandler) ClientLogout(w http.ResponseWriter, r *http.Request) {
 	token := strings.TrimSpace(r.Header.Get(clientTokenHeader))
 	if _, err := h.DB.Exec(r.Context(), `DELETE FROM client_sessions WHERE token_hash = $1`, auth.HashResetToken(token)); err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
