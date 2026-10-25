@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"kaikio/internal/booking"
+	"kaikio/internal/catalog"
 	"kaikio/internal/db"
 	"kaikio/internal/mail"
 	"kaikio/internal/middleware"
@@ -101,8 +102,11 @@ func newTestEnv(t *testing.T) *testEnv {
 	public.Notify = notify
 	bookings := &booking.Service{Repo: postgres.NewBookingRepo(pool), Slots: Slots{DB: pool}}
 	master.Bookings, public.Bookings = bookings, bookings
+	services := &catalog.Service{Repo: postgres.NewCatalogRepo(pool)}
+	master.Catalog, public.Catalog = services, services
 	shell := appShell(t)
 	page := NewPageHandler(pool, func(context.Context) (string, error) { return shell, nil }, "https://kaikio.com")
+	page.Catalog = services
 	authed := func(h http.HandlerFunc) http.Handler { return middleware.RequireAuth(secret, pool)(h) }
 
 	mux := http.NewServeMux()

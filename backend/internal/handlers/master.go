@@ -11,6 +11,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"kaikio/internal/booking"
+	"kaikio/internal/catalog"
+	"kaikio/internal/content"
 	"kaikio/internal/httpx"
 	"kaikio/internal/i18n"
 	"kaikio/internal/middleware"
@@ -26,6 +28,7 @@ type MasterHandler struct {
 	Photos   storage.Store
 	Notify   *Notifier
 	Bookings *booking.Service
+	Catalog  *catalog.Service
 }
 
 func NewMasterHandler(db *pgxpool.Pool) *MasterHandler {
@@ -121,7 +124,7 @@ func (h *MasterHandler) PutProfile(w http.ResponseWriter, r *http.Request) {
 	}
 	req.Instagram = ig
 	if req.About != nil {
-		about, ok := cleanBlocks(req.About, aboutBlocks)
+		about, ok := content.CleanBlocks(req.About, content.AboutBlocks)
 		if !ok {
 			httpx.Error(w, r, http.StatusBadRequest, "details_invalid")
 			return
@@ -129,7 +132,7 @@ func (h *MasterHandler) PutProfile(w http.ResponseWriter, r *http.Request) {
 		req.About = about
 	}
 	if req.Translations != nil {
-		texts, ok := cleanMasterTexts(req.Translations)
+		texts, ok := content.CleanMasterTexts(req.Translations)
 		if !ok {
 			httpx.Error(w, r, http.StatusBadRequest, "translation_invalid")
 			return
@@ -214,36 +217,31 @@ type serviceRequest struct {
 	SortOrder    int                           `json:"sort_order"`
 }
 
-func (req *serviceRequest) validate(w http.ResponseWriter, r *http.Request) bool {
-	req.Name = strings.TrimSpace(req.Name)
-	req.Description = strings.TrimSpace(req.Description)
-	if req.Details != nil {
-		details, ok := cleanBlocks(req.Details, serviceBlocks)
-		if !ok {
-			httpx.Error(w, r, http.StatusBadRequest, "details_invalid")
-			return false
-		}
-		req.Details = details
+func (req serviceRequest) input() catalog.Input {
+	return catalog.Input{
+		Name: req.Name, Description: req.Description, Details: req.Details, Translations: req.Translations,
+		Price: req.Price, DurationMin: req.DurationMin, IsActive: req.IsActive == nil || *req.IsActive, SortOrder: req.SortOrder,
 	}
-	if req.Translations != nil {
-		texts, ok := cleanServiceTexts(req.Translations)
-		if !ok {
-			httpx.Error(w, r, http.StatusBadRequest, "translation_invalid")
-			return false
-		}
-		req.Translations = texts
-	}
+}
+
+// catalogError answers with the error code for a catalog error.
+func catalogError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
-	case req.Name == "":
+	case errors.Is(err, catalog.ErrNotFound):
+		httpx.Error(w, r, http.StatusNotFound, "service_not_found")
+	case errors.Is(err, catalog.ErrNameRequired):
 		httpx.Error(w, r, http.StatusBadRequest, "name_required")
-	case req.Price < 0 || req.Price > 10_000_000:
+	case errors.Is(err, catalog.ErrPriceInvalid):
 		httpx.Error(w, r, http.StatusBadRequest, "price_invalid")
-	case req.DurationMin < 5 || req.DurationMin > 720:
+	case errors.Is(err, catalog.ErrDurationInvalid):
 		httpx.Error(w, r, http.StatusBadRequest, "duration_invalid")
+	case errors.Is(err, catalog.ErrDetailsInvalid):
+		httpx.Error(w, r, http.StatusBadRequest, "details_invalid")
+	case errors.Is(err, catalog.ErrTranslationInvalid):
+		httpx.Error(w, r, http.StatusBadRequest, "translation_invalid")
 	default:
-		return true
+		httpx.Internal(w, r, err)
 	}
-	return false
 }
 
 func (h *MasterHandler) ListServices(w http.ResponseWriter, r *http.Request) {
@@ -251,7 +249,7 @@ func (h *MasterHandler) ListServices(w http.ResponseWriter, r *http.Request) {
 	if m == nil {
 		return
 	}
-	services, err := listServices(r.Context(), h.DB, m.ID, false)
+	services, err := h.Catalog.List(r.Context(), m.ID, false)
 	if err != nil {
 		httpx.Internal(w, r, err)
 		return
@@ -269,17 +267,9 @@ func (h *MasterHandler) CreateService(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, r, http.StatusBadRequest, "invalid_body")
 		return
 	}
-	if !req.validate(w, r) {
-		return
-	}
-	active := req.IsActive == nil || *req.IsActive
-	s, err := scanService(h.DB.QueryRow(r.Context(), `
-		INSERT INTO services (master_id, name, description, price, duration_min, is_active, sort_order, details, translations)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, COALESCE($8::jsonb, '{}'), COALESCE($9::jsonb, '{}')) RETURNING `+serviceCols,
-		m.ID, req.Name, req.Description, req.Price, req.DurationMin, active, req.SortOrder, jsonOrNull(req.Details),
-		jsonOrNull(req.Translations)))
+	s, err := h.Catalog.Create(r.Context(), m.ID, req.input())
 	if err != nil {
-		httpx.Internal(w, r, err)
+		catalogError(w, r, err)
 		return
 	}
 	httpx.JSON(w, http.StatusCreated, s)
@@ -300,23 +290,9 @@ func (h *MasterHandler) UpdateService(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, r, http.StatusBadRequest, "invalid_body")
 		return
 	}
-	if !req.validate(w, r) {
-		return
-	}
-	active := req.IsActive == nil || *req.IsActive
-	s, err := scanService(h.DB.QueryRow(r.Context(), `
-		UPDATE services SET name = $3, description = $4, price = $5, duration_min = $6,
-			is_active = $7, sort_order = $8, details = COALESCE($9::jsonb, details),
-			translations = COALESCE($10::jsonb, translations), updated_at = now()
-		WHERE id = $1 AND master_id = $2 RETURNING `+serviceCols,
-		id, m.ID, req.Name, req.Description, req.Price, req.DurationMin, active, req.SortOrder, jsonOrNull(req.Details),
-		jsonOrNull(req.Translations)))
-	if errors.Is(err, pgx.ErrNoRows) {
-		httpx.Error(w, r, http.StatusNotFound, "service_not_found")
-		return
-	}
+	s, err := h.Catalog.Update(r.Context(), m.ID, id, req.input())
 	if err != nil {
-		httpx.Internal(w, r, err)
+		catalogError(w, r, err)
 		return
 	}
 	httpx.JSON(w, http.StatusOK, s)
@@ -329,13 +305,8 @@ func (h *MasterHandler) DeleteService(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	tag, err := h.DB.Exec(r.Context(), `DELETE FROM services WHERE id = $1 AND master_id = $2`, id, m.ID)
-	if err != nil {
-		httpx.Internal(w, r, err)
-		return
-	}
-	if tag.RowsAffected() == 0 {
-		httpx.Error(w, r, http.StatusNotFound, "service_not_found")
+	if err := h.Catalog.Delete(r.Context(), m.ID, id); err != nil {
+		catalogError(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

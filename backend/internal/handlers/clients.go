@@ -7,9 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-
 	"kaikio/internal/booking"
+	"kaikio/internal/catalog"
 	"kaikio/internal/httpx"
 	"kaikio/internal/models"
 )
@@ -60,9 +59,8 @@ func (h *MasterHandler) CreateBooking(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ctx := r.Context()
-	s, err := scanService(h.DB.QueryRow(ctx, `SELECT `+serviceCols+` FROM services
-		WHERE id = $1 AND master_id = $2`, req.ServiceID, m.ID))
-	if errors.Is(err, pgx.ErrNoRows) {
+	s, err := h.Catalog.Get(ctx, m.ID, req.ServiceID, false)
+	if errors.Is(err, catalog.ErrNotFound) {
 		httpx.Error(w, r, http.StatusNotFound, "service_not_found")
 		return
 	}

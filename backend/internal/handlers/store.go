@@ -42,38 +42,6 @@ func masterBySlug(ctx context.Context, db *pgxpool.Pool, slug string) (*models.M
 		`SELECT `+masterCols+` FROM masters WHERE slug = $1 AND is_published`, strings.ToLower(slug)))
 }
 
-const serviceCols = `id, master_id, name, description, details, translations, price, duration_min, is_active, sort_order`
-
-func scanService(row pgx.Row) (*models.Service, error) {
-	var s models.Service
-	if err := row.Scan(&s.ID, &s.MasterID, &s.Name, &s.Description, &s.Details, &s.Translations, &s.Price, &s.DurationMin,
-		&s.IsActive, &s.SortOrder); err != nil {
-		return nil, err
-	}
-	return &s, nil
-}
-
-func listServices(ctx context.Context, db *pgxpool.Pool, masterID int64, onlyActive bool) ([]models.Service, error) {
-	q := `SELECT ` + serviceCols + ` FROM services WHERE master_id = $1`
-	if onlyActive {
-		q += ` AND is_active`
-	}
-	rows, err := db.Query(ctx, q+` ORDER BY sort_order, id`, masterID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []models.Service{}
-	for rows.Next() {
-		s, err := scanService(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, *s)
-	}
-	return out, rows.Err()
-}
-
 func loadHours(ctx context.Context, db *pgxpool.Pool, masterID int64) ([]schedule.Interval, error) {
 	rows, err := db.Query(ctx, `SELECT weekday,
 		EXTRACT(HOUR FROM start_time)::int * 60 + EXTRACT(MINUTE FROM start_time)::int,
