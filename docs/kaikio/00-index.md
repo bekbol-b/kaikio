@@ -59,12 +59,12 @@ docs/kaikio/
 
 | ID | Функция | Категория | Точка входа | Статус | Описание |
 |---|---|---|---|---|---|
-| AUTH-01 | Регистрация мастера | API + UI | `POST /api/register`; экран `/login?mode=register` | не начато | [auth/register.md](04-features/auth/register.md) |
-| AUTH-02 | Вход мастера | API + UI | `POST /api/login`; экран `/login` | не начато | [auth/login.md](04-features/auth/login.md) |
-| AUTH-03 | Сессия мастера: токен, проверка версии, `/api/me`, выход | API + middleware + UI | `middleware.RequireAuth`; `GET /api/me`; `logout()` во фронтенде | не начато | [auth/session.md](04-features/auth/session.md) |
-| AUTH-04 | Смена пароля | API + UI | `POST /api/me/password`; экран `/account` | не начато | [auth/change-password.md](04-features/auth/change-password.md) |
-| AUTH-05 | Смена email с подтверждением | API + UI | `POST /api/me/email`, `POST /api/email/confirm`; экраны `/account`, `/confirm-email` | не начато | [auth/change-email.md](04-features/auth/change-email.md) |
-| AUTH-06 | Восстановление пароля | API + UI | `POST /api/password/forgot`, `POST /api/password/reset`; экраны `/forgot`, `/reset` | не начато | [auth/password-reset.md](04-features/auth/password-reset.md) |
+| AUTH-01 | Регистрация мастера | API + UI | `POST /api/register`; экран `/login?mode=register` | готово | [auth/register.md](04-features/auth/register.md) |
+| AUTH-02 | Вход мастера | API + UI | `POST /api/login`; экран `/login` | готово | [auth/login.md](04-features/auth/login.md) |
+| AUTH-03 | Сессия мастера: токен, проверка версии, `/api/me`, выход | API + middleware + UI | `middleware.RequireAuth`; `GET /api/me`; `logout()` во фронтенде | готово | [auth/session.md](04-features/auth/session.md) |
+| AUTH-04 | Смена пароля | API + UI | `POST /api/me/password`; экран `/account` | готово | [auth/change-password.md](04-features/auth/change-password.md) |
+| AUTH-05 | Смена email с подтверждением | API + UI | `POST /api/me/email`, `POST /api/email/confirm`; экраны `/account`, `/confirm-email` | готово | [auth/change-email.md](04-features/auth/change-email.md) |
+| AUTH-06 | Восстановление пароля | API + UI | `POST /api/password/forgot`, `POST /api/password/reset`; экраны `/forgot`, `/reset` | готово | [auth/password-reset.md](04-features/auth/password-reset.md) |
 
 ### Профиль мастера
 
