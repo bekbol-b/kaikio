@@ -70,16 +70,16 @@ docs/kaikio/
 
 | ID | Функция | Категория | Точка входа | Статус | Описание |
 |---|---|---|---|---|---|
-| PRF-01 | Создание и правка профиля, адрес страницы, публикация | API + UI | `GET`, `PUT /api/master`; онбординг в кабинете, экран `/profile` | не начато | [profile/master-profile.md](04-features/profile/master-profile.md) |
+| PRF-01 | Создание и правка профиля, адрес страницы, публикация | API + UI | `GET`, `PUT /api/master`; онбординг в кабинете, экран `/profile` | готово | [profile/master-profile.md](04-features/profile/master-profile.md) |
 
 ### Услуги и тексты страницы
 
 | ID | Функция | Категория | Точка входа | Статус | Описание |
 |---|---|---|---|---|---|
-| CAT-01 | Управление услугами | API + UI | `GET`, `POST /api/master/services`; `PUT`, `DELETE /api/master/services/{id}`; экран `/services` | не начато | [catalog/manage-services.md](04-features/catalog/manage-services.md) |
-| CAT-02 | Блоки описания услуги и «о мастере» | Правила + UI | `content.ServiceBlocks`, `content.AboutBlocks`; `DetailsEditor`, `ProfileForm` | не начато | [catalog/description-blocks.md](04-features/catalog/description-blocks.md) |
-| CAT-03 | Шаблоны описаний услуг | UI | `serviceTemplates.ts` | не начато | [catalog/service-templates.md](04-features/catalog/service-templates.md) |
-| CAT-04 | Переводы текстов мастера и услуг | API + UI | поле `translations` в `PUT /api/master` и в услугах; `TextLangTabs`, `localize` | не начато | [catalog/translations.md](04-features/catalog/translations.md) |
+| CAT-01 | Управление услугами | API + UI | `GET`, `POST /api/master/services`; `PUT`, `DELETE /api/master/services/{id}`; экран `/services` | готово | [catalog/manage-services.md](04-features/catalog/manage-services.md) |
+| CAT-02 | Блоки описания услуги и «о мастере» | Правила + UI | `content.ServiceBlocks`, `content.AboutBlocks`; `DetailsEditor`, `ProfileForm` | готово | [catalog/description-blocks.md](04-features/catalog/description-blocks.md) |
+| CAT-03 | Шаблоны описаний услуг | UI | `serviceTemplates.ts` | готово | [catalog/service-templates.md](04-features/catalog/service-templates.md) |
+| CAT-04 | Переводы текстов мастера и услуг | API + UI | поле `translations` в `PUT /api/master` и в услугах; `TextLangTabs`, `localize` | готово | [catalog/translations.md](04-features/catalog/translations.md) |
 
 ### График и слоты
 
