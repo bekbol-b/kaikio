@@ -23,8 +23,8 @@ func TestShortName(t *testing.T) {
 // Integration test of reviews; see testServer.
 func TestReviews(t *testing.T) {
 	srv := testServer(t)
-	signUp := func(email, slug string) *client {
-		c := &client{t: t, base: srv.URL}
+	signUp := func(email, slug string) *apiClient {
+		c := &apiClient{t: t, base: srv.URL}
 		var auth struct {
 			Token string `json:"token"`
 		}
@@ -68,7 +68,7 @@ func TestReviews(t *testing.T) {
 			Reply  string `json:"reply"`
 		} `json:"review"`
 	}
-	c := &client{t: t, base: srv.URL}
+	c := &apiClient{t: t, base: srv.URL}
 	page := func(b booking) clientPage {
 		var p clientPage
 		c.do("GET", "/api/public/bookings/"+b.ClientToken, nil, http.StatusOK, &p)

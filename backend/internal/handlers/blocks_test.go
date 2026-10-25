@@ -10,7 +10,7 @@ import (
 // and reach the booking page.
 func TestDescriptionBlocks(t *testing.T) {
 	env := newTestEnv(t)
-	m := &client{t: t, base: env.srv.URL}
+	m := &apiClient{t: t, base: env.srv.URL}
 	var auth struct {
 		Token string `json:"token"`
 	}
@@ -53,7 +53,7 @@ func TestDescriptionBlocks(t *testing.T) {
 		About    map[string]string `json:"about"`
 		Services []svc             `json:"services"`
 	}
-	(&client{t: t, base: env.srv.URL}).do("GET", "/api/public/masters/aiza-nails", nil, http.StatusOK, &page)
+	(&apiClient{t: t, base: env.srv.URL}).do("GET", "/api/public/masters/aiza-nails", nil, http.StatusOK, &page)
 	if page.Bio != "Мастер маникюра в Бишкеке" || page.About["experience"] != "6 лет" || page.About["materials"] != "Kodi, Luxio" ||
 		len(page.Services) != 1 || page.Services[0].Details["aftercare"] != "Не мочить руки 2 часа" {
 		t.Fatalf("page = %+v", page)

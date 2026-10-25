@@ -79,7 +79,7 @@ func TestPreviewDescription(t *testing.T) {
 // Integration test against Postgres; see testServer.
 func TestMasterPage(t *testing.T) {
 	srv := testServer(t)
-	m := &client{t: t, base: srv.URL}
+	m := &apiClient{t: t, base: srv.URL}
 	var auth struct {
 		Token string `json:"token"`
 	}

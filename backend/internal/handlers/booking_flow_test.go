@@ -15,6 +15,7 @@ import (
 
 	"kaikio/internal/booking"
 	"kaikio/internal/catalog"
+	"kaikio/internal/client"
 	"kaikio/internal/db"
 	"kaikio/internal/mail"
 	"kaikio/internal/middleware"
@@ -107,6 +108,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	services := &catalog.Service{Repo: postgres.NewCatalogRepo(pool)}
 	master.Catalog, public.Catalog = services, services
 	master.Schedule, public.Schedule = hours, hours
+	master.Clients = &client.Service{Repo: postgres.NewClientRepo(pool)}
 	shell := appShell(t)
 	page := NewPageHandler(pool, func(context.Context) (string, error) { return shell, nil }, "https://kaikio.com")
 	page.Catalog = services
@@ -169,7 +171,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	return &testEnv{srv: srv, box: box, bot: bot, notify: notify, pool: pool}
 }
 
-type client struct {
+type apiClient struct {
 	t      *testing.T
 	base   string
 	token  string
@@ -177,7 +179,7 @@ type client struct {
 }
 
 // do sends body as JSON, checks the status and decodes the response into out.
-func (c *client) do(method, path string, body any, wantStatus int, out any) {
+func (c *apiClient) do(method, path string, body any, wantStatus int, out any) {
 	c.t.Helper()
 	var buf bytes.Buffer
 	if body != nil {
@@ -210,7 +212,7 @@ func (c *client) do(method, path string, body any, wantStatus int, out any) {
 
 func TestBookingFlow(t *testing.T) {
 	srv := testServer(t)
-	m := &client{t: t, base: srv.URL}
+	m := &apiClient{t: t, base: srv.URL}
 
 	// A master signs up, creates a profile (default Mon–Sat 10:00–19:00) and a service.
 	var auth struct {
@@ -225,7 +227,7 @@ func TestBookingFlow(t *testing.T) {
 	m.do("POST", "/api/master/services", map[string]any{"name": "Manicure", "price": 800, "duration_min": 60}, http.StatusCreated, &svc)
 
 	// A client finds the first free slot in the next week.
-	c := &client{t: t, base: srv.URL}
+	c := &apiClient{t: t, base: srv.URL}
 	var slots struct {
 		Days []struct {
 			Slots []struct {

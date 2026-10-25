@@ -11,7 +11,7 @@ import (
 // Integration test of booking status changes and their history; see testServer.
 func TestBookingStatus(t *testing.T) {
 	env := newTestEnv(t)
-	m := &client{t: t, base: env.srv.URL}
+	m := &apiClient{t: t, base: env.srv.URL}
 	var auth struct {
 		Token string `json:"token"`
 	}
@@ -69,7 +69,7 @@ func TestBookingStatus(t *testing.T) {
 			} `json:"slots"`
 		} `json:"days"`
 	}
-	c := &client{t: t, base: env.srv.URL}
+	c := &apiClient{t: t, base: env.srv.URL}
 	c.do("GET", "/api/public/masters/aiza-nails/slots?days=7&service_id="+strconv.FormatInt(svc.ID, 10), nil, http.StatusOK, &slots)
 	var startsAt time.Time
 	for _, d := range slots.Days {

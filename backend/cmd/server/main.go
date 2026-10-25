@@ -14,6 +14,7 @@ import (
 
 	"kaikio/internal/booking"
 	"kaikio/internal/catalog"
+	"kaikio/internal/client"
 	"kaikio/internal/config"
 	"kaikio/internal/db"
 	"kaikio/internal/handlers"
@@ -88,6 +89,7 @@ func main() {
 	services := &catalog.Service{Repo: postgres.NewCatalogRepo(pool)}
 	master.Catalog = services
 	master.Schedule = hours
+	master.Clients = &client.Service{Repo: postgres.NewClientRepo(pool)}
 	public := handlers.NewPublicHandler(pool)
 	public.Photos = photos
 	public.Notify = notify

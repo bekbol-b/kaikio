@@ -13,8 +13,8 @@ import (
 func TestChat(t *testing.T) {
 	env := newTestEnv(t)
 	bot, notify, ctx := env.bot, env.notify, context.Background()
-	master := func(email, slug string) *client {
-		m := &client{t: t, base: env.srv.URL}
+	master := func(email, slug string) *apiClient {
+		m := &apiClient{t: t, base: env.srv.URL}
 		var auth struct {
 			Token string `json:"token"`
 		}
@@ -46,7 +46,7 @@ func TestChat(t *testing.T) {
 	bot.take(t, masterChat, "Готово")
 
 	day := time.Now().In(bishkek).AddDate(0, 0, 3)
-	c := &client{t: t, base: env.srv.URL}
+	c := &apiClient{t: t, base: env.srv.URL}
 	var b struct {
 		ID          int64  `json:"id"`
 		CancelToken string `json:"cancel_token"`
@@ -104,7 +104,7 @@ func TestChat(t *testing.T) {
 	// Nobody else gets in.
 	other.do("GET", path, nil, http.StatusNotFound, nil)
 	other.do("POST", path, map[string]string{"body": "Привет"}, http.StatusNotFound, nil)
-	(&client{t: t, base: env.srv.URL}).do("GET", path, nil, http.StatusUnauthorized, nil)
+	(&apiClient{t: t, base: env.srv.URL}).do("GET", path, nil, http.StatusUnauthorized, nil)
 	other.do("GET", "/api/master/chats", nil, http.StatusOK, &chats)
 	if len(chats) != 0 {
 		t.Fatalf("other master sees %+v", chats)

@@ -21,7 +21,7 @@ func jpegOf(w, h int) []byte {
 }
 
 // upload posts data as the multipart field "photo" and checks the status.
-func (c *client) upload(data []byte, wantStatus int) Photo {
+func (c *apiClient) upload(data []byte, wantStatus int) Photo {
 	c.t.Helper()
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
@@ -57,8 +57,8 @@ func (c *client) upload(data []byte, wantStatus int) Photo {
 // Integration test of the master's photo gallery; see testServer.
 func TestPhotos(t *testing.T) {
 	srv := testServer(t)
-	signUp := func(email, slug string) *client {
-		c := &client{t: t, base: srv.URL}
+	signUp := func(email, slug string) *apiClient {
+		c := &apiClient{t: t, base: srv.URL}
 		var auth struct {
 			Token string `json:"token"`
 		}
@@ -107,7 +107,7 @@ func TestPhotos(t *testing.T) {
 	var page struct {
 		Photos []Photo `json:"photos"`
 	}
-	(&client{t: t, base: srv.URL}).do("GET", "/api/public/masters/aiza-nails", nil, http.StatusOK, &page)
+	(&apiClient{t: t, base: srv.URL}).do("GET", "/api/public/masters/aiza-nails", nil, http.StatusOK, &page)
 	if len(page.Photos) != 2 || page.Photos[0].ID != second.ID {
 		t.Fatalf("public photos = %+v", page.Photos)
 	}

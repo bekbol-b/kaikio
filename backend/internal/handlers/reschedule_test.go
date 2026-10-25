@@ -13,7 +13,7 @@ import (
 func TestMoveAndReschedule(t *testing.T) {
 	env := newTestEnv(t)
 	srv := env.srv
-	m := &client{t: t, base: srv.URL}
+	m := &apiClient{t: t, base: srv.URL}
 
 	var auth struct {
 		Token string `json:"token"`
@@ -47,7 +47,7 @@ func TestMoveAndReschedule(t *testing.T) {
 		CancelToken   string     `json:"cancel_token"`
 		ClientToken   string     `json:"client_token"`
 	}
-	c := &client{t: t, base: srv.URL}
+	c := &apiClient{t: t, base: srv.URL}
 	book := func(h int) booking {
 		var b booking
 		c.do("POST", "/api/public/masters/aiza-nails/bookings", map[string]any{"service_id": svc.ID, "starts_at": at(h, 0),

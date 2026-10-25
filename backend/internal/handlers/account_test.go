@@ -24,7 +24,7 @@ type authOut struct {
 // reset link; see testServer.
 func TestAccountSecurity(t *testing.T) {
 	srv, box := testServerWithMail(t)
-	phone := &client{t: t, base: srv.URL}
+	phone := &apiClient{t: t, base: srv.URL}
 
 	// Weak passwords are refused with a reason.
 	for pw, code := range map[string]string{
@@ -45,7 +45,7 @@ func TestAccountSecurity(t *testing.T) {
 	phone.token = a.Token
 
 	// The same master is also signed in on a laptop.
-	laptop := &client{t: t, base: srv.URL}
+	laptop := &apiClient{t: t, base: srv.URL}
 	laptop.do("POST", "/api/login", map[string]string{"email": "aiza.nails@gmail.com", "password": "nails-in-osh-2026"}, http.StatusOK, &a)
 	laptop.token = a.Token
 
@@ -61,10 +61,10 @@ func TestAccountSecurity(t *testing.T) {
 	phone.token = a.Token
 	phone.do("GET", "/api/me", nil, http.StatusOK, nil)
 	laptop.do("GET", "/api/me", nil, http.StatusUnauthorized, nil)
-	(&client{t: t, base: srv.URL, token: oldPhoneToken}).do("GET", "/api/me", nil, http.StatusUnauthorized, nil)
+	(&apiClient{t: t, base: srv.URL, token: oldPhoneToken}).do("GET", "/api/me", nil, http.StatusUnauthorized, nil)
 
 	// "Forgot password" answers the same for unknown emails and sends nothing.
-	anon := &client{t: t, base: srv.URL}
+	anon := &apiClient{t: t, base: srv.URL}
 	anon.do("POST", "/api/password/forgot", map[string]string{"email": "nobody@example.com"}, http.StatusNoContent, nil)
 	anon.do("POST", "/api/password/forgot", map[string]string{"email": " Aiza.Nails@gmail.com "}, http.StatusNoContent, nil)
 	msg := box.next(t)
@@ -118,7 +118,7 @@ func TestAccountSecurity(t *testing.T) {
 
 	// Opening the link moves the account, signs out every device, signs in
 	// the one that opened it and tells the old address.
-	opener := &client{t: t, base: srv.URL}
+	opener := &apiClient{t: t, base: srv.URL}
 	opener.do("POST", "/api/email/confirm", map[string]string{"token": emailToken[1]}, http.StatusOK, &a)
 	if a.User.Email != "aiza@example.com" {
 		t.Fatalf("email after confirm = %q", a.User.Email)
@@ -151,7 +151,7 @@ func TestAccountSecurity(t *testing.T) {
 	opener.do("POST", "/api/email/confirm", map[string]string{"token": pending}, http.StatusBadRequest, nil)
 
 	// The new email can't be one that another master already uses.
-	other := &client{t: t, base: srv.URL}
+	other := &apiClient{t: t, base: srv.URL}
 	other.do("POST", "/api/register", map[string]string{"email": "bermet@example.com", "password": "barber-in-bishkek-9"}, http.StatusCreated, &a)
 	other.token = a.Token
 	other.do("POST", "/api/me/email", map[string]string{"email": "aiza@example.com", "password": "barber-in-bishkek-9"}, http.StatusConflict, nil)
@@ -159,14 +159,14 @@ func TestAccountSecurity(t *testing.T) {
 	// Taken by the time the link is opened: the link fails, nothing moves.
 	other.do("POST", "/api/me/email", map[string]string{"email": "late@example.com", "password": "barber-in-bishkek-9"}, http.StatusAccepted, nil)
 	late := regexp.MustCompile(`token=([a-f0-9]{64})`).FindStringSubmatch(box.next(t).Text)[1]
-	(&client{t: t, base: srv.URL}).do("POST", "/api/register", map[string]string{"email": "late@example.com", "password": "first-come-2026"}, http.StatusCreated, nil)
+	(&apiClient{t: t, base: srv.URL}).do("POST", "/api/register", map[string]string{"email": "late@example.com", "password": "first-come-2026"}, http.StatusCreated, nil)
 	other.do("POST", "/api/email/confirm", map[string]string{"token": late}, http.StatusConflict, nil)
 	other.do("GET", "/api/me", nil, http.StatusOK, nil)
 }
 
 func TestLoginRateLimit(t *testing.T) {
 	srv := testServer(t)
-	c := &client{t: t, base: srv.URL}
+	c := &apiClient{t: t, base: srv.URL}
 	c.do("POST", "/api/register", map[string]string{"email": "aiza@example.com", "password": "nails-in-osh-2026"}, http.StatusCreated, nil)
 
 	// Each attempt comes from its own address, so only the per-email limit applies.
