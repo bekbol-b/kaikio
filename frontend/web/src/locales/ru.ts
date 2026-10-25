@@ -451,6 +451,15 @@ const ru = {
   },
   to_master_page: "На страницу мастера",
   booking_not_found: "Запись не найдена",
+  // Cabinet on a computer
+  menu: "Разделы кабинета",
+  qr_short: "QR-код",
+  booking_short: "Запись",
+  week_prev: "Прошлая неделя",
+  week_this: "Эта неделя",
+  week_next: "Следующая неделя",
+  split_client: "Выберите клиента слева",
+  split_chat: "Выберите переписку слева",
 } as const;
 
 type Shape<T> = {

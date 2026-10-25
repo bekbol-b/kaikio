@@ -1,4 +1,4 @@
-import { Link, useLocation, useNavigate, useParams } from "react-router";
+import { NavLink, useLocation, useNavigate, useParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, type Chat } from "../../api";
@@ -22,11 +22,13 @@ export default function ChatsPage() {
         {chats.isPending && <Spinner />}
         {chats.data?.length === 0 && <EmptyState>{t("chats_empty")}</EmptyState>}
         {chats.data?.map((c) => (
-          <Link
+          <NavLink
             key={c.booking_id}
             to={`/messages/${c.booking_id}`}
             state={c}
-            className="flex items-center gap-3 border-b border-line py-3.5"
+            className={({ isActive }) =>
+              cx("flex items-center gap-3 border-b border-line py-3.5 lg:rounded-xl lg:px-3", isActive && "lg:bg-chip")
+            }
           >
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="flex items-baseline justify-between gap-2">
@@ -52,7 +54,7 @@ export default function ChatsPage() {
             ) : (
               <Icon name="next" size={16} className="text-faint" strokeWidth={2} />
             )}
-          </Link>
+          </NavLink>
         ))}
       </div>
     </>
@@ -88,7 +90,12 @@ export function ChatPage() {
   return (
     <>
       <div className="flex items-center gap-3 px-5 pt-4">
-        <IconButton icon="back" label={t("back")} onClick={() => (canGoBack() ? navigate(-1) : navigate("/messages"))} />
+        <IconButton
+          icon="back"
+          label={t("back")}
+          onClick={() => (canGoBack() ? navigate(-1) : navigate("/messages"))}
+          className="lg:hidden"
+        />
         <div className="flex min-w-0 flex-col">
           <span className="truncate text-lg">{info?.client_name ?? t("chats_title")}</span>
           {info?.service_name && info.starts_at && (

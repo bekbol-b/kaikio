@@ -34,7 +34,7 @@ export default function ClientPage() {
 
   return (
     <div className="pb-6">
-      <div className="px-5 pt-4">
+      <div className="px-5 pt-4 lg:hidden">
         <IconButton icon="back" label={t("back")} onClick={() => (canGoBack() ? history.back() : navigate("/clients"))} />
       </div>
 

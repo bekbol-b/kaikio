@@ -453,5 +453,14 @@ const en: Strings = {
   },
   to_master_page: "To the master's page",
   booking_not_found: "Booking not found",
+  // Cabinet on a computer
+  menu: "Cabinet sections",
+  qr_short: "QR code",
+  booking_short: "Booking",
+  week_prev: "Previous week",
+  week_this: "This week",
+  week_next: "Next week",
+  split_client: "Pick a client on the left",
+  split_chat: "Pick a chat on the left",
 };
 export default en;

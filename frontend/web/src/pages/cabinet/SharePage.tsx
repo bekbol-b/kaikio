@@ -47,10 +47,10 @@ export default function SharePage() {
   const waText = `${t("share_text")} ${url}`;
   return (
     <div className="pb-6">
-      <div className="px-5 pt-4">
+      <div className="px-5 pt-4 lg:hidden">
         <IconButton icon="back" label={t("back")} onClick={() => (canGoBack() ? history.back() : navigate("/"))} />
       </div>
-      <h1 className="display px-5 pt-5 text-[32px]">{t("your_link")}</h1>
+      <h1 className="display px-5 pt-5 text-[32px] lg:pt-7 lg:text-[40px]">{t("your_link")}</h1>
       <p className="px-5 pt-2 text-[15px] text-muted">{t("your_link_sub")}</p>
 
       <div className="mx-5 mt-5 flex flex-col items-center gap-4 rounded-3xl bg-surface p-5">

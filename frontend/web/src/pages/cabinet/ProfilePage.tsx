@@ -39,53 +39,56 @@ export default function ProfilePage() {
     <div className="pb-6">
       <PageTitle over={master.display_name}>{t("tab_profile")}</PageTitle>
 
-      <div className="flex flex-col gap-2 px-5 pt-5">
-        <RowLink href={url} title={t("open_my_page")} sub={shortURL(url)} />
-        <RowLink to="/share" title={t("link_and_qr")} sub={t("link_and_qr_sub")} />
-        <RowLink
-          to="/schedule"
-          title={t("working_hours")}
-          sub={schedule.data ? hoursSummary(schedule.data, short) || t("no_hours") : ""}
-        />
-        <RowLink
-          to="/photos"
-          title={t("photos_title")}
-          sub={photos.data ? t("photos_count", { count: photos.data.length, max: 20 }) : ""}
-        />
-        <RowLink
-          to="/reviews"
-          title={t("reviews_title")}
-          sub={
-            !rating
-              ? ""
-              : rating.count
-                ? [rating.average !== null && `${fmtRating(rating.average)} ★`, t("reviews_n", { count: rating.count })]
-                    .filter(Boolean)
-                    .join(" · ")
-                : t("reviews_none")
-          }
-        />
-        <TelegramRow />
-        <RowLink to="/account" title={t("account_security")} sub={me.data?.email ?? ""} />
-        <div className="flex min-h-14 items-center justify-between rounded-[14px] bg-surface px-4">
-          <span className="text-[15px]">{t("app_language")}</span>
-          <LangSwitch className="text-sm" />
+      {/* On a computer: the page's details on the left, the settings on the right. */}
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-x-10 lg:px-5">
+        <div className="flex flex-col gap-2 px-5 pt-5 lg:col-start-2 lg:row-start-1 lg:px-0 lg:pt-7">
+          <RowLink href={url} title={t("open_my_page")} sub={shortURL(url)} />
+          <RowLink to="/share" title={t("link_and_qr")} sub={t("link_and_qr_sub")} />
+          <RowLink
+            to="/schedule"
+            title={t("working_hours")}
+            sub={schedule.data ? hoursSummary(schedule.data, short) || t("no_hours") : ""}
+          />
+          <RowLink
+            to="/photos"
+            title={t("photos_title")}
+            sub={photos.data ? t("photos_count", { count: photos.data.length, max: 20 }) : ""}
+          />
+          <RowLink
+            to="/reviews"
+            title={t("reviews_title")}
+            sub={
+              !rating
+                ? ""
+                : rating.count
+                  ? [rating.average !== null && `${fmtRating(rating.average)} ★`, t("reviews_n", { count: rating.count })]
+                      .filter(Boolean)
+                      .join(" · ")
+                  : t("reviews_none")
+            }
+          />
+          <TelegramRow />
+          <RowLink to="/account" title={t("account_security")} sub={me.data?.email ?? ""} />
+          <div className="flex min-h-14 items-center justify-between rounded-[14px] bg-surface px-4">
+            <span className="text-[15px]">{t("app_language")}</span>
+            <LangSwitch className="text-sm" />
+          </div>
+          <div className="flex min-h-14 items-center justify-between rounded-[14px] bg-surface px-4">
+            <span className="text-[15px]">{t("theme")}</span>
+            <ThemeSwitch />
+          </div>
         </div>
-        <div className="flex min-h-14 items-center justify-between rounded-[14px] bg-surface px-4">
-          <span className="text-[15px]">{t("theme")}</span>
-          <ThemeSwitch />
+
+        <section className="px-5 pt-8 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:px-0 lg:pt-7">
+          <h2 className="pb-4 text-[22px] font-light tracking-tight">{t("page_details")}</h2>
+          <ProfileForm key={master.id} master={master} />
+        </section>
+
+        <div className="flex justify-center px-5 pt-8 lg:col-start-2 lg:row-start-2 lg:pt-4">
+          <Button variant="ghost" onClick={logout}>
+            {t("logout")}
+          </Button>
         </div>
-      </div>
-
-      <section className="px-5 pt-8">
-        <h2 className="pb-4 text-[22px] font-light tracking-tight">{t("page_details")}</h2>
-        <ProfileForm key={master.id} master={master} />
-      </section>
-
-      <div className="flex justify-center px-5 pt-8">
-        <Button variant="ghost" onClick={logout}>
-          {t("logout")}
-        </Button>
       </div>
     </div>
   );
