@@ -29,6 +29,7 @@ type MasterHandler struct {
 	Notify   *Notifier
 	Bookings *booking.Service
 	Catalog  *catalog.Service
+	Schedule *schedule.Service
 }
 
 func NewMasterHandler(db *pgxpool.Pool) *MasterHandler {
@@ -330,43 +331,31 @@ type cycleJSON struct {
 	Start string `json:"start"`
 }
 
-var scheduleTemplates = map[string]bool{"5/2": true, "6/1": true, "2/2": true, "evening": true, "custom": true}
-
 func (h *MasterHandler) GetSchedule(w http.ResponseWriter, r *http.Request) {
 	m := h.current(w, r)
 	if m == nil {
 		return
 	}
 	ctx := r.Context()
-	hours, err := loadHours(ctx, h.DB, m.ID)
+	week, err := h.Schedule.Week(ctx, m.ID)
 	if err != nil {
 		httpx.Internal(w, r, err)
 		return
 	}
-	resp := scheduleResponse{Timezone: m.Timezone, Template: m.ScheduleTemplate,
-		WorkingHours: []models.WorkingHours{}, TimeOff: []models.TimeOff{}}
-	if c := masterCycle(m); c.On > 0 {
+	timeOff, err := h.Schedule.UpcomingTimeOff(ctx, m.ID)
+	if err != nil {
+		httpx.Internal(w, r, err)
+		return
+	}
+	resp := scheduleResponse{Timezone: m.Timezone, Template: week.Template,
+		WorkingHours: []models.WorkingHours{}, TimeOff: timeOff}
+	if c := week.Cycle; c.On > 0 {
 		resp.Cycle = &cycleJSON{On: c.On, Off: c.Off, Start: c.Start.Format(time.DateOnly)}
 	}
-	for _, iv := range hours {
+	for _, iv := range week.Hours {
 		resp.WorkingHours = append(resp.WorkingHours, models.WorkingHours{
 			Weekday: iv.Weekday, Start: schedule.FormatHHMM(iv.StartMin), End: schedule.FormatHHMM(iv.EndMin),
 		})
-	}
-	rows, err := h.DB.Query(ctx, `SELECT id, starts_at, ends_at, reason FROM time_off
-		WHERE master_id = $1 AND ends_at > now() ORDER BY starts_at`, m.ID)
-	if err != nil {
-		httpx.Internal(w, r, err)
-		return
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var t models.TimeOff
-		if err := rows.Scan(&t.ID, &t.StartsAt, &t.EndsAt, &t.Reason); err != nil {
-			httpx.Internal(w, r, err)
-			return
-		}
-		resp.TimeOff = append(resp.TimeOff, t)
 	}
 	httpx.JSON(w, http.StatusOK, resp)
 }
@@ -387,27 +376,15 @@ func (h *MasterHandler) PutWorkingHours(w http.ResponseWriter, r *http.Request) 
 		httpx.Error(w, r, http.StatusBadRequest, "invalid_body")
 		return
 	}
-	if req.Template == "" {
-		req.Template = "custom"
-	}
-	if !scheduleTemplates[req.Template] {
-		httpx.Error(w, r, http.StatusBadRequest, "invalid_body")
-		return
-	}
-	var cycleOn, cycleOff *int
-	var cycleStart *time.Time
+	week := schedule.Week{Template: req.Template}
 	if c := req.Cycle; c != nil {
 		start, err := time.Parse(time.DateOnly, c.Start)
-		if err != nil || c.On < 1 || c.On > 14 || c.Off < 1 || c.Off > 14 {
+		if err != nil {
 			httpx.Error(w, r, http.StatusBadRequest, "cycle_invalid")
 			return
 		}
-		cycleOn, cycleOff, cycleStart = &c.On, &c.Off, &start
-	} else if req.Template == "2/2" {
-		httpx.Error(w, r, http.StatusBadRequest, "cycle_invalid")
-		return
+		week.Cycle = schedule.Cycle{On: c.On, Off: c.Off, Start: start}
 	}
-	var ivs []schedule.Interval
 	for _, wh := range req.WorkingHours {
 		s, err1 := schedule.ParseHHMM(wh.Start)
 		e, err2 := schedule.ParseHHMM(wh.End)
@@ -415,43 +392,20 @@ func (h *MasterHandler) PutWorkingHours(w http.ResponseWriter, r *http.Request) 
 			httpx.Error(w, r, http.StatusBadRequest, "hours_invalid")
 			return
 		}
-		ivs = append(ivs, schedule.Interval{Weekday: wh.Weekday, StartMin: s, EndMin: e})
+		week.Hours = append(week.Hours, schedule.Interval{Weekday: wh.Weekday, StartMin: s, EndMin: e})
 	}
-	if err := schedule.ValidateWeek(ivs); err != nil {
+	switch err := h.Schedule.SetWeek(r.Context(), m.ID, week); {
+	case errors.Is(err, schedule.ErrTemplateInvalid):
+		httpx.Error(w, r, http.StatusBadRequest, "invalid_body")
+	case errors.Is(err, schedule.ErrCycleInvalid):
+		httpx.Error(w, r, http.StatusBadRequest, "cycle_invalid")
+	case errors.Is(err, schedule.ErrHoursInvalid):
 		httpx.Error(w, r, http.StatusBadRequest, "hours_invalid")
-		return
-	}
-
-	ctx := r.Context()
-	tx, err := h.DB.Begin(ctx)
-	if err != nil {
+	case err != nil:
 		httpx.Internal(w, r, err)
-		return
+	default:
+		h.GetSchedule(w, r)
 	}
-	defer tx.Rollback(ctx)
-	if _, err := tx.Exec(ctx, `UPDATE masters SET schedule_template = $2, cycle_on = $3, cycle_off = $4,
-		cycle_start = $5, updated_at = now() WHERE id = $1`,
-		m.ID, req.Template, cycleOn, cycleOff, cycleStart); err != nil {
-		httpx.Internal(w, r, err)
-		return
-	}
-	if _, err := tx.Exec(ctx, `DELETE FROM working_hours WHERE master_id = $1`, m.ID); err != nil {
-		httpx.Internal(w, r, err)
-		return
-	}
-	for _, iv := range ivs {
-		if _, err := tx.Exec(ctx, `INSERT INTO working_hours (master_id, weekday, start_time, end_time)
-			VALUES ($1, $2, $3::time, $4::time)`,
-			m.ID, iv.Weekday, schedule.FormatHHMM(iv.StartMin), schedule.FormatHHMM(iv.EndMin)); err != nil {
-			httpx.Internal(w, r, err)
-			return
-		}
-	}
-	if err := tx.Commit(ctx); err != nil {
-		httpx.Internal(w, r, err)
-		return
-	}
-	h.GetSchedule(w, r)
 }
 
 func (h *MasterHandler) CreateTimeOff(w http.ResponseWriter, r *http.Request) {
@@ -471,14 +425,15 @@ func (h *MasterHandler) CreateTimeOff(w http.ResponseWriter, r *http.Request) {
 	loc := masterLoc(m)
 	s, err1 := parseLocalTime(req.StartsAt, loc)
 	e, err2 := parseLocalTime(req.EndsAt, loc)
-	if err1 != nil || err2 != nil || !s.Before(e) {
+	if err1 != nil || err2 != nil {
 		httpx.Error(w, r, http.StatusBadRequest, "time_off_invalid")
 		return
 	}
-	var t models.TimeOff
-	err := h.DB.QueryRow(r.Context(), `INSERT INTO time_off (master_id, starts_at, ends_at, reason)
-		VALUES ($1, $2, $3, $4) RETURNING id, starts_at, ends_at, reason`,
-		m.ID, s, e, strings.TrimSpace(req.Reason)).Scan(&t.ID, &t.StartsAt, &t.EndsAt, &t.Reason)
+	t, err := h.Schedule.AddTimeOff(r.Context(), m.ID, models.TimeOff{StartsAt: s, EndsAt: e, Reason: req.Reason})
+	if errors.Is(err, schedule.ErrTimeOffInvalid) {
+		httpx.Error(w, r, http.StatusBadRequest, "time_off_invalid")
+		return
+	}
 	if err != nil {
 		httpx.Internal(w, r, err)
 		return
@@ -492,13 +447,13 @@ func (h *MasterHandler) DeleteTimeOff(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	tag, err := h.DB.Exec(r.Context(), `DELETE FROM time_off WHERE id = $1 AND master_id = $2`, id, m.ID)
-	if err != nil {
-		httpx.Internal(w, r, err)
+	err := h.Schedule.DeleteTimeOff(r.Context(), m.ID, id)
+	if errors.Is(err, schedule.ErrNotFound) {
+		httpx.Error(w, r, http.StatusNotFound, "not_found")
 		return
 	}
-	if tag.RowsAffected() == 0 {
-		httpx.Error(w, r, http.StatusNotFound, "not_found")
+	if err != nil {
+		httpx.Internal(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
