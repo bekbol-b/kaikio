@@ -321,7 +321,7 @@ const icsDate = (iso: string) =>
     .toISOString()
     .replace(/[-:]/g, "")
     .replace(/\.\d{3}/, "");
-const icsText = (s: string) => s.replace(/[\;,]/g, (c) => "\\" + c).replace(/\n/g, "\\n");
+const icsText = (s: string) => s.replace(/[;,]/g, (c) => "\\" + c).replace(/\n/g, "\\n");
 
 /** Saves the booking as an .ics file, which phones open in their calendar. */
 function downloadICS(b: ClientBooking, title: string) {

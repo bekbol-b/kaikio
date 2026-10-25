@@ -10,10 +10,10 @@ export default function AccountPage() {
   const me = useQuery({ queryKey: ["me"], queryFn: api.me });
   return (
     <div className="flex flex-col pb-6">
-      <div className="px-5 pt-4">
+      <div className="px-5 pt-4 lg:hidden">
         <IconButton icon="back" label={t("back")} to="/profile" />
       </div>
-      <h1 className="display px-5 pt-5 text-[32px]">{t("account_security")}</h1>
+      <h1 className="display px-5 pt-5 text-[32px] lg:pt-7 lg:text-[40px]">{t("account_security")}</h1>
       <p className="px-5 pt-2 text-[15px] text-muted">{t("account_hint")}</p>
       {me.isPending && <Spinner />}
       <div className="px-5">

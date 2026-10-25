@@ -13,10 +13,13 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"kaikio/internal/booking"
+	"kaikio/internal/catalog"
 	"kaikio/internal/db"
 	"kaikio/internal/mail"
 	"kaikio/internal/middleware"
 	"kaikio/internal/storage"
+	"kaikio/internal/store/postgres"
 )
 
 // Integration test of the main booking flow against a real Postgres.
@@ -63,6 +66,7 @@ type testEnv struct {
 	box    mailbox
 	bot    *fakeBot
 	notify *Notifier
+	pool   *pgxpool.Pool
 }
 
 func newTestEnv(t *testing.T) *testEnv {
@@ -96,8 +100,13 @@ func newTestEnv(t *testing.T) *testEnv {
 	notify := &Notifier{DB: pool, Bot: bot, BotName: "kaikio_test_bot", PublicURL: "https://kaikio.com", AppURL: "https://app.kaikio.com"}
 	master.Notify = notify
 	public.Notify = notify
+	bookings := &booking.Service{Repo: postgres.NewBookingRepo(pool), Slots: Slots{DB: pool}}
+	master.Bookings, public.Bookings = bookings, bookings
+	services := &catalog.Service{Repo: postgres.NewCatalogRepo(pool)}
+	master.Catalog, public.Catalog = services, services
 	shell := appShell(t)
 	page := NewPageHandler(pool, func(context.Context) (string, error) { return shell, nil }, "https://kaikio.com")
+	page.Catalog = services
 	authed := func(h http.HandlerFunc) http.Handler { return middleware.RequireAuth(secret, pool)(h) }
 
 	mux := http.NewServeMux()
@@ -154,7 +163,7 @@ func newTestEnv(t *testing.T) *testEnv {
 
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return &testEnv{srv: srv, box: box, bot: bot, notify: notify}
+	return &testEnv{srv: srv, box: box, bot: bot, notify: notify, pool: pool}
 }
 
 type client struct {
@@ -186,7 +195,7 @@ func (c *client) do(method, path string, body any, wantStatus int, out any) {
 	defer resp.Body.Close()
 	if resp.StatusCode != wantStatus {
 		var e map[string]any
-		json.NewDecoder(resp.Body).Decode(&e)
+		_ = json.NewDecoder(resp.Body).Decode(&e) // only for the failure message
 		c.t.Fatalf("%s %s: status %d, want %d (%v)", method, path, resp.StatusCode, wantStatus, e)
 	}
 	if out != nil {

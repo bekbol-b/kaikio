@@ -9,6 +9,7 @@ import (
 	_ "image/jpeg" // registers the decoders image.DecodeConfig needs
 	_ "image/png"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"path"
@@ -68,7 +69,7 @@ func (h *MasterHandler) ListPhotos(w http.ResponseWriter, r *http.Request) {
 	}
 	photos, err := listPhotos(r.Context(), h.DB, m.ID)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	httpx.JSON(w, http.StatusOK, photos)
@@ -84,7 +85,7 @@ func (h *MasterHandler) UploadPhoto(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var count int
 	if err := h.DB.QueryRow(ctx, `SELECT count(*) FROM master_photos WHERE master_id = $1`, m.ID).Scan(&count); err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	if count >= maxPhotos {
@@ -124,18 +125,20 @@ func (h *MasterHandler) UploadPhoto(w http.ResponseWriter, r *http.Request) {
 
 	key := fmt.Sprintf("photos/%d/%s.%s", m.ID, newToken()[:24], ext)
 	if err := h.Photos.Put(ctx, key, bytes.NewReader(data)); err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	p := Photo{URL: photoURL(key), Width: cfg.Width, Height: cfg.Height}
 	err = h.insertPhoto(ctx, m.ID, key, &p)
 	if err != nil {
-		h.Photos.Delete(ctx, key)
+		if err := h.Photos.Delete(ctx, key); err != nil {
+			log.Printf("photos: removing %s after a failed insert: %v", key, err)
+		}
 		if errors.Is(err, errPhotosLimit) {
 			httpx.Error(w, r, http.StatusConflict, "photos_limit")
 			return
 		}
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	httpx.JSON(w, http.StatusCreated, p)
@@ -183,11 +186,13 @@ func (h *MasterHandler) DeletePhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	// The row is gone, so a file left behind is only wasted space.
-	h.Photos.Delete(r.Context(), key)
+	if err := h.Photos.Delete(r.Context(), key); err != nil {
+		log.Printf("photos: removing %s: %v", key, err)
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -207,7 +212,7 @@ func (h *MasterHandler) OrderPhotos(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	tx, err := h.DB.Begin(ctx)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	defer tx.Rollback(ctx)
@@ -216,12 +221,12 @@ func (h *MasterHandler) OrderPhotos(w http.ResponseWriter, r *http.Request) {
 		FROM unnest($2::bigint[]) WITH ORDINALITY AS o(id, pos)
 		WHERE p.id = o.id AND p.master_id = $1`, m.ID, req.IDs)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	var total int
 	if err := tx.QueryRow(ctx, `SELECT count(*) FROM master_photos WHERE master_id = $1`, m.ID).Scan(&total); err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	seen := map[int64]bool{}
@@ -233,7 +238,7 @@ func (h *MasterHandler) OrderPhotos(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := tx.Commit(ctx); err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	h.ListPhotos(w, r)
@@ -249,7 +254,7 @@ func (h *PublicHandler) ServePhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	defer f.Close()

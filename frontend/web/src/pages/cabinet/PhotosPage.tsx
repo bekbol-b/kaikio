@@ -50,17 +50,17 @@ export default function PhotosPage() {
 
   return (
     <div className="flex flex-col pb-6">
-      <div className="px-5 pt-4">
+      <div className="px-5 pt-4 lg:hidden">
         <IconButton icon="back" label={t("back")} to="/profile" />
       </div>
-      <h1 className="display px-5 pt-5 text-[32px]">{t("photos_title")}</h1>
+      <h1 className="display px-5 pt-5 text-[32px] lg:pt-7 lg:text-[40px]">{t("photos_title")}</h1>
       <p className="px-5 pt-2 text-[15px] text-muted">{t("photos_hint", { count: MAX })}</p>
       {photos.isPending && <Spinner />}
       <div className="px-5 pt-2">
         <ErrorText error={photos.error ?? upload.error} />
       </div>
 
-      <div className="grid grid-cols-3 gap-1.5 px-5 pt-4">
+      <div className="grid grid-cols-3 gap-1.5 px-5 pt-4 lg:grid-cols-5 lg:gap-3">
         {list.length < MAX && (
           <button
             type="button"

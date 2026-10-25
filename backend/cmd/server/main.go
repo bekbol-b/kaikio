@@ -2,24 +2,38 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
+	"log/slog"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
 	"time"
 	_ "time/tzdata" // the alpine image has no zoneinfo
 
+	"kaikio/internal/booking"
+	"kaikio/internal/catalog"
 	"kaikio/internal/config"
 	"kaikio/internal/db"
 	"kaikio/internal/handlers"
 	"kaikio/internal/mail"
 	"kaikio/internal/middleware"
 	"kaikio/internal/storage"
+	"kaikio/internal/store/postgres"
 	"kaikio/internal/telegram"
 )
 
 func main() {
 	cfg := config.Load()
+	setupLogger(cfg.LogFormat)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	// SIGTERM (docker compose stop, a deploy) or Ctrl+C: stop taking requests,
+	// finish the ones in flight and the Telegram messages on their way, exit.
+	stop, cancelStop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancelStop()
+
+	ctx, cancel := context.WithTimeout(stop, 30*time.Second)
 	defer cancel()
 
 	pool, err := db.Connect(ctx, cfg.PostgresDSN())
@@ -45,33 +59,45 @@ func main() {
 	notify := &handlers.Notifier{DB: pool, Bot: telegram.Log{}, PublicURL: cfg.PublicURL, AppURL: cfg.AppURL}
 	if cfg.TelegramBotToken != "" {
 		bot := telegram.Client{Token: cfg.TelegramBotToken}
-		if name, err := bot.Username(ctx); err != nil {
+		// The API doesn't serve until this returns, so give Telegram at most
+		// 30 seconds: tries 2, 4, 8 and 16 seconds apart, 10 seconds each.
+		start, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		name, err := bot.StartUsername(start, 5, 2*time.Second)
+		cancel()
+		if err != nil {
 			log.Printf("telegram bot not started: %v", err)
 		} else {
 			notify.Bot, notify.BotName = bot, name
-			go bot.Poll(context.Background(), notify.HandleUpdate)
+			go bot.Poll(stop, notify.HandleUpdate)
 			log.Printf("telegram bot @%s started", name)
 		}
 	} else {
 		log.Println("TELEGRAM_BOT_TOKEN not set: Telegram messages are written to the log instead of being sent")
 	}
-	go notify.Reminders(context.Background())
+	go notify.Reminders(stop)
 
 	authHandler := handlers.NewAuthHandler(pool, cfg.JWTSecret, sender, cfg.AppURL)
 	photos := storage.Disk{Dir: cfg.PhotosDir}
 	master := handlers.NewMasterHandler(pool)
 	master.Photos = photos
 	master.Notify = notify
+	bookings := &booking.Service{Repo: postgres.NewBookingRepo(pool), Slots: handlers.Slots{DB: pool}}
+	master.Bookings = bookings
+	services := &catalog.Service{Repo: postgres.NewCatalogRepo(pool)}
+	master.Catalog = services
 	public := handlers.NewPublicHandler(pool)
 	public.Photos = photos
 	public.Notify = notify
+	public.Bookings = bookings
+	public.Catalog = services
 	page := handlers.NewPageHandler(pool, handlers.CachedShell(cfg.WebIndexURL), cfg.PublicURL)
+	page.Catalog = services
 	requireAuth := middleware.RequireAuth(cfg.JWTSecret, pool)
 	authed := func(h http.HandlerFunc) http.Handler { return requireAuth(h) }
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
+		w.Header().Set("Content-Type", "application/json")
 		w.Write([]byte(`{"status":"ok"}`))
 	})
 	mux.HandleFunc("POST /api/register", authHandler.Register)
@@ -134,9 +160,40 @@ func main() {
 	mux.HandleFunc("GET /api/client/bookings", public.ClientBookings)
 	mux.HandleFunc("POST /api/client/logout", public.ClientLogout)
 
-	addr := ":" + cfg.AppPort
-	log.Printf("listening on %s", addr)
-	if err := http.ListenAndServe(addr, mux); err != nil {
-		log.Fatalf("server error: %v", err)
+	srv := &http.Server{
+		Addr:    ":" + cfg.AppPort,
+		Handler: middleware.Log(mux),
+		// A client that sends headers slowly can't hold a connection open.
+		ReadHeaderTimeout: 10 * time.Second,
+		// Room for an 8 MB photo over a slow mobile connection.
+		ReadTimeout:  2 * time.Minute,
+		WriteTimeout: 2 * time.Minute,
+		IdleTimeout:  2 * time.Minute,
 	}
+	go func() {
+		slog.Info("listening", "addr", srv.Addr)
+		if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+			log.Fatalf("server error: %v", err)
+		}
+	}()
+
+	<-stop.Done()
+	slog.Info("shutting down")
+	shutdown, cancelShutdown := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancelShutdown()
+	if err := srv.Shutdown(shutdown); err != nil {
+		slog.Error("shutdown", "err", err)
+	}
+	notify.Wait()
+	slog.Info("stopped")
+}
+
+// setupLogger makes slog the default logger, so the standard log package
+// writes through it too.
+func setupLogger(format string) {
+	var h slog.Handler = slog.NewTextHandler(os.Stdout, nil)
+	if format == "json" {
+		h = slog.NewJSONHandler(os.Stdout, nil)
+	}
+	slog.SetDefault(slog.New(h))
 }

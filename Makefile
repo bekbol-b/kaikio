@@ -2,7 +2,7 @@
 # Integration tests need a throwaway Postgres; TEST_DB is wiped by the tests.
 TEST_DB ?= postgres://test:test@localhost:5433/kaikio_test?sslmode=disable
 
-.PHONY: help up down logs test-db test test-unit lint fmt web-dev e2e
+.PHONY: help up down logs test-db test test-unit lint fmt sqlc web-dev e2e
 
 help: ## List commands
 	@grep -E '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -27,13 +27,17 @@ test: ## Go unit + integration tests (needs `make test-db`) and frontend build
 test-unit: ## Go unit tests only, no database
 	cd backend && go test ./...
 
-lint: ## gofmt check, go vet, TypeScript typecheck
+lint: ## gofmt, go vet, golangci-lint, oxlint, TypeScript typecheck
 	cd backend && test -z "$$(gofmt -l .)" || (gofmt -l . && exit 1)
 	cd backend && go vet ./...
-	cd frontend/web && npm run typecheck
+	cd backend && golangci-lint run ./...
+	cd frontend/web && npm run lint && npm run typecheck
 
 fmt: ## Format Go code
 	cd backend && gofmt -w .
+
+sqlc: ## Generate Go code from backend/internal/store/postgres/queries (sqlc v1.31.1)
+	cd backend && sqlc generate
 
 web-dev: ## Frontend dev server on :5173 (proxies /api to :8080)
 	cd frontend/web && npm run dev

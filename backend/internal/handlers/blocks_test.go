@@ -3,22 +3,8 @@ package handlers
 import (
 	"net/http"
 	"strconv"
-	"strings"
 	"testing"
 )
-
-func TestCleanBlocks(t *testing.T) {
-	got, ok := cleanBlocks(map[string]string{"includes": "  Снятие, форма  ", "lasts": " "}, serviceBlocks)
-	if !ok || len(got) != 1 || got["includes"] != "Снятие, форма" {
-		t.Fatalf("got %v, %v", got, ok)
-	}
-	if _, ok := cleanBlocks(map[string]string{"price": "x"}, serviceBlocks); ok {
-		t.Fatal("unknown key accepted")
-	}
-	if _, ok := cleanBlocks(map[string]string{"experience": strings.Repeat("я", maxBlockText+1)}, aboutBlocks); ok {
-		t.Fatal("long text accepted")
-	}
-}
 
 // Description blocks are saved, kept when an older client leaves them out,
 // and reach the booking page.

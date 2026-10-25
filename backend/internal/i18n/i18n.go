@@ -325,6 +325,11 @@ var messages = map[string]map[string]string{
 		"ru": "Некорректный статус",
 		"en": "Invalid status",
 	},
+	"status_change_invalid": {
+		"ky": "Жазылуунун абалын азыр мындай өзгөртүүгө болбойт",
+		"ru": "Так изменить статус записи сейчас нельзя",
+		"en": "This booking's status can't be changed like that now",
+	},
 	"booking_not_cancellable": {
 		"ky": "Бул жазылууну жокко чыгарууга болбойт",
 		"ru": "Эту запись уже нельзя отменить",

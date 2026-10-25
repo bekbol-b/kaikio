@@ -7,6 +7,7 @@ import (
 	"html"
 	"io"
 	"log"
+	"log/slog"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -18,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"kaikio/internal/catalog"
 	"kaikio/internal/models"
 )
 
@@ -26,7 +28,8 @@ import (
 // filled in. Instagram, WhatsApp and Telegram don't run JavaScript, so
 // without this every shared link looks the same.
 type PageHandler struct {
-	DB *pgxpool.Pool
+	DB      *pgxpool.Pool
+	Catalog *catalog.Service
 	// Shell returns the app's built index.html.
 	Shell func(ctx context.Context) (string, error)
 	// PublicURL is the client site, e.g. https://kaikio.com.
@@ -58,12 +61,15 @@ func (h *PageHandler) MasterPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
+		// Without the preview the page still works: the app loads the master itself.
+		slog.ErrorContext(r.Context(), "page master", "err", err)
+		io.WriteString(w, shell)
 		return
 	}
-	services, err := listServices(r.Context(), h.DB, m.ID, true)
+	services, err := h.Catalog.List(r.Context(), m.ID, true)
 	if err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
+		slog.ErrorContext(r.Context(), "page services", "err", err)
+		io.WriteString(w, shell)
 		return
 	}
 	io.WriteString(w, withPreview(shell, preview(m, services, h.PublicURL)))

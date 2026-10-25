@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-
+	"kaikio/internal/booking"
+	"kaikio/internal/catalog"
 	"kaikio/internal/httpx"
 	"kaikio/internal/models"
 )
@@ -59,30 +59,27 @@ func (h *MasterHandler) CreateBooking(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ctx := r.Context()
-	s, err := scanService(h.DB.QueryRow(ctx, `SELECT `+serviceCols+` FROM services
-		WHERE id = $1 AND master_id = $2`, req.ServiceID, m.ID))
-	if errors.Is(err, pgx.ErrNoRows) {
+	s, err := h.Catalog.Get(ctx, m.ID, req.ServiceID, false)
+	if errors.Is(err, catalog.ErrNotFound) {
 		httpx.Error(w, r, http.StatusNotFound, "service_not_found")
 		return
 	}
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 
-	endsAt := startsAt.Add(time.Duration(s.DurationMin) * time.Minute)
-	b, err := scanBooking(h.DB.QueryRow(ctx, `
-		INSERT INTO bookings (master_id, service_id, service_name, price, duration_min,
-			client_name, client_phone, client_note, client_locale, starts_at, ends_at, cancel_token, source)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'manual') RETURNING `+bookingCols,
-		m.ID, s.ID, s.Name, s.Price, s.DurationMin, req.ClientName, phone, req.ClientNote,
-		m.Locale, startsAt, endsAt, newToken()))
-	if pgCode(err) == pgExclusionViolation {
+	b, err := h.Bookings.Create(ctx, booking.ByMaster, booking.New{
+		MasterID: m.ID, ServiceID: s.ID, ServiceName: s.Name, Price: s.Price, DurationMin: s.DurationMin,
+		ClientName: req.ClientName, ClientPhone: phone, ClientNote: req.ClientNote, ClientLocale: m.Locale,
+		StartsAt: startsAt, Source: models.SourceManual, Token: newToken(),
+	})
+	if errors.Is(err, booking.ErrSlotTaken) {
 		httpx.Error(w, r, http.StatusConflict, "slot_unavailable")
 		return
 	}
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	httpx.JSON(w, http.StatusCreated, b)
@@ -159,7 +156,7 @@ func (h *MasterHandler) ListClients(w http.ResponseWriter, r *http.Request) {
 	}
 	clients, err := h.loadClients(r.Context(), m.ID, "")
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	httpx.JSON(w, http.StatusOK, clients)
@@ -180,7 +177,7 @@ func (h *MasterHandler) GetClient(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	clients, err := h.loadClients(ctx, m.ID, phone)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	if len(clients) == 0 {
@@ -190,7 +187,7 @@ func (h *MasterHandler) GetClient(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.DB.Query(ctx, `SELECT `+bookingCols+` FROM bookings
 		WHERE master_id = $1 AND client_phone = $2 ORDER BY starts_at DESC`, m.ID, phone)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -198,13 +195,13 @@ func (h *MasterHandler) GetClient(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		b, err := scanBooking(rows)
 		if err != nil {
-			httpx.Error(w, r, http.StatusInternalServerError, "internal")
+			httpx.Internal(w, r, err)
 			return
 		}
 		history = append(history, *b)
 	}
 	if err := rows.Err(); err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	httpx.JSON(w, http.StatusOK, map[string]any{"client": clients[0], "bookings": history})
@@ -233,7 +230,7 @@ func (h *MasterHandler) PutClientNote(w http.ResponseWriter, r *http.Request) {
 	var exists bool
 	if err := h.DB.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM bookings WHERE master_id = $1 AND client_phone = $2)`,
 		m.ID, phone).Scan(&exists); err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	if !exists {
@@ -244,7 +241,7 @@ func (h *MasterHandler) PutClientNote(w http.ResponseWriter, r *http.Request) {
 	if _, err := h.DB.Exec(ctx, `INSERT INTO client_notes (master_id, client_phone, note) VALUES ($1, $2, $3)
 		ON CONFLICT (master_id, client_phone) DO UPDATE SET note = EXCLUDED.note, updated_at = now()`,
 		m.ID, phone, note); err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	httpx.JSON(w, http.StatusOK, map[string]string{"note": note})

@@ -22,6 +22,8 @@ services:
   app:
     build: ./backend
     restart: unless-stopped
+    # The API finishes requests and Telegram messages on SIGTERM (up to ~20 s).
+    stop_grace_period: 30s
     depends_on:
       db:
         condition: service_healthy
@@ -39,6 +41,7 @@ services:
       MAIL_REPLY_TO: ${MAIL_REPLY_TO:-}
       PHOTOS_DIR: /data/photos
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      LOG_FORMAT: ${LOG_FORMAT:-text}
     ports:
       - "${APP_PORT:-8080}:8080"
     volumes:
