@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"kaikio/internal/booking"
+	"kaikio/internal/catalog"
 	"kaikio/internal/httpx"
 	"kaikio/internal/i18n"
 	"kaikio/internal/models"
@@ -25,6 +26,7 @@ type PublicHandler struct {
 	Photos   storage.Store
 	Notify   *Notifier
 	Bookings *booking.Service
+	Catalog  *catalog.Service
 }
 
 func NewPublicHandler(db *pgxpool.Pool) *PublicHandler {
@@ -63,9 +65,8 @@ func (h *PublicHandler) master(w http.ResponseWriter, r *http.Request) *models.M
 }
 
 func (h *PublicHandler) service(w http.ResponseWriter, r *http.Request, m *models.Master, id int64) *models.Service {
-	s, err := scanService(h.DB.QueryRow(r.Context(), `SELECT `+serviceCols+` FROM services
-		WHERE id = $1 AND master_id = $2 AND is_active`, id, m.ID))
-	if errors.Is(err, pgx.ErrNoRows) {
+	s, err := h.Catalog.Get(r.Context(), m.ID, id, true)
+	if errors.Is(err, catalog.ErrNotFound) {
 		httpx.Error(w, r, http.StatusNotFound, "service_not_found")
 		return nil
 	}
@@ -81,7 +82,7 @@ func (h *PublicHandler) GetMaster(w http.ResponseWriter, r *http.Request) {
 	if m == nil {
 		return
 	}
-	services, err := listServices(r.Context(), h.DB, m.ID, true)
+	services, err := h.Catalog.List(r.Context(), m.ID, true)
 	if err != nil {
 		httpx.Internal(w, r, err)
 		return

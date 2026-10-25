@@ -13,6 +13,7 @@ import (
 	_ "time/tzdata" // the alpine image has no zoneinfo
 
 	"kaikio/internal/booking"
+	"kaikio/internal/catalog"
 	"kaikio/internal/config"
 	"kaikio/internal/db"
 	"kaikio/internal/handlers"
@@ -82,11 +83,15 @@ func main() {
 	master.Notify = notify
 	bookings := &booking.Service{Repo: postgres.NewBookingRepo(pool), Slots: handlers.Slots{DB: pool}}
 	master.Bookings = bookings
+	services := &catalog.Service{Repo: postgres.NewCatalogRepo(pool)}
+	master.Catalog = services
 	public := handlers.NewPublicHandler(pool)
 	public.Photos = photos
 	public.Notify = notify
 	public.Bookings = bookings
+	public.Catalog = services
 	page := handlers.NewPageHandler(pool, handlers.CachedShell(cfg.WebIndexURL), cfg.PublicURL)
+	page.Catalog = services
 	requireAuth := middleware.RequireAuth(cfg.JWTSecret, pool)
 	authed := func(h http.HandlerFunc) http.Handler { return requireAuth(h) }
 

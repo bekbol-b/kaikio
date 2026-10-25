@@ -33,6 +33,7 @@ linters:
           files:
             - "**/internal/booking/**"
             - "**/internal/catalog/**"
+            - "**/internal/content/**"
             - "**/internal/schedule/**"
             - "**/internal/account/**"
             - "**/internal/client/**"

@@ -3,36 +3,10 @@ package handlers
 import (
 	"net/http"
 	"strconv"
-	"strings"
 	"testing"
 
 	"kaikio/internal/models"
 )
-
-func TestCleanTexts(t *testing.T) {
-	got, ok := cleanServiceTexts(map[string]models.ServiceText{
-		"en": {Name: " Manicure ", Details: map[string]string{"lasts": "3–4 weeks", "prepare": " "}},
-		"ky": {Name: " ", Details: map[string]string{"prepare": ""}},
-	})
-	if !ok || len(got) != 1 || got["en"].Name != "Manicure" || len(got["en"].Details) != 1 {
-		t.Fatalf("got %+v, %v", got, ok)
-	}
-	for _, in := range []map[string]models.ServiceText{
-		{"de": {Name: "Maniküre"}},
-		{"en": {Name: strings.Repeat("a", maxServiceName+1)}},
-		{"en": {Details: map[string]string{"price": "1"}}},
-	} {
-		if _, ok := cleanServiceTexts(in); ok {
-			t.Errorf("accepted %+v", in)
-		}
-	}
-	if _, ok := cleanMasterTexts(map[string]models.MasterText{"ru": {Bio: strings.Repeat("я", maxBioText+1)}}); ok {
-		t.Error("long bio accepted")
-	}
-	if got, ok := cleanMasterTexts(map[string]models.MasterText{"ky": {About: map[string]string{"experience": "6 жыл"}}}); !ok || got["ky"].About["experience"] != "6 жыл" {
-		t.Errorf("got %+v, %v", got, ok)
-	}
-}
 
 // Translations are saved, kept when an older client leaves them out, and
 // reach the booking page.
