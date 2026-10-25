@@ -149,8 +149,8 @@ docs/kaikio/
 
 | ID | Функция | Категория | Точка входа | Статус | Описание |
 |---|---|---|---|---|---|
-| ACC-01 | Вход клиента через Telegram | API + бот + UI | `POST /api/client/login`, `POST /api/client/login/check`; `/start l_<код>` и контакт | не начато | [client-account/telegram-login.md](04-features/client-account/telegram-login.md) |
-| ACC-02 | «Мои записи» и выход | API + UI | `GET /api/client/me`, `GET /api/client/bookings`, `POST /api/client/logout`; экран `/my` | не начато | [client-account/my-bookings.md](04-features/client-account/my-bookings.md) |
+| ACC-01 | Вход клиента через Telegram | API + бот + UI | `POST /api/client/login`, `POST /api/client/login/check`; `/start l_<код>` и контакт | готово | [client-account/telegram-login.md](04-features/client-account/telegram-login.md) |
+| ACC-02 | «Мои записи» и выход | API + UI | `GET /api/client/me`, `GET /api/client/bookings`, `POST /api/client/logout`; экран `/my` | готово | [client-account/my-bookings.md](04-features/client-account/my-bookings.md) |
 
 ### Публичная страница
 
