@@ -132,8 +132,8 @@ docs/kaikio/
 
 | ID | Функция | Категория | Точка входа | Статус | Описание |
 |---|---|---|---|---|---|
-| CHT-01 | Чат клиента | API + UI | `GET`, `POST /api/public/bookings/{token}/messages`; `Chat` на `/b/:token` | не начато | [chat/client-chat.md](04-features/chat/client-chat.md) |
-| CHT-02 | Чат мастера, список диалогов, непрочитанные | API + UI | `GET /api/master/chats`, `GET`, `POST /api/master/bookings/{id}/messages`; экраны `/messages`, `/messages/:id` | не начато | [chat/master-chat.md](04-features/chat/master-chat.md) |
+| CHT-01 | Чат клиента | API + UI | `GET`, `POST /api/public/bookings/{token}/messages`; `Chat` на `/b/:token` | готово | [chat/client-chat.md](04-features/chat/client-chat.md) |
+| CHT-02 | Чат мастера, список диалогов, непрочитанные | API + UI | `GET /api/master/chats`, `GET`, `POST /api/master/bookings/{id}/messages`; экраны `/messages`, `/messages/:id` | готово | [chat/master-chat.md](04-features/chat/master-chat.md) |
 
 ### Telegram
 
