@@ -156,8 +156,8 @@ docs/kaikio/
 
 | ID | Функция | Категория | Точка входа | Статус | Описание |
 |---|---|---|---|---|---|
-| PUB-01 | Публичная страница мастера | API + UI | `GET /api/public/masters/{slug}`; экран `/:slug` | не начато | [public-page/master-page.md](04-features/public-page/master-page.md) |
-| PUB-02 | Превью ссылки и маршрутизация страниц | API + nginx | `GET /api/public/pages/{slug}`; `frontend/nginx.conf`, порт 80 | не начато | [public-page/link-preview.md](04-features/public-page/link-preview.md) |
+| PUB-01 | Публичная страница мастера | API + UI | `GET /api/public/masters/{slug}`; экран `/:slug` | готово | [public-page/master-page.md](04-features/public-page/master-page.md) |
+| PUB-02 | Превью ссылки и маршрутизация страниц | API + nginx | `GET /api/public/pages/{slug}`; `frontend/nginx.conf`, порт 80 | готово | [public-page/link-preview.md](04-features/public-page/link-preview.md) |
 
 ### Кабинет мастера (экраны)
 
