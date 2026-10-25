@@ -66,7 +66,7 @@ func (h *MasterHandler) CreateBooking(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 
@@ -82,7 +82,7 @@ func (h *MasterHandler) CreateBooking(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	httpx.JSON(w, http.StatusCreated, b)
@@ -159,7 +159,7 @@ func (h *MasterHandler) ListClients(w http.ResponseWriter, r *http.Request) {
 	}
 	clients, err := h.loadClients(r.Context(), m.ID, "")
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	httpx.JSON(w, http.StatusOK, clients)
@@ -180,7 +180,7 @@ func (h *MasterHandler) GetClient(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	clients, err := h.loadClients(ctx, m.ID, phone)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	if len(clients) == 0 {
@@ -190,7 +190,7 @@ func (h *MasterHandler) GetClient(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.DB.Query(ctx, `SELECT `+bookingCols+` FROM bookings
 		WHERE master_id = $1 AND client_phone = $2 ORDER BY starts_at DESC`, m.ID, phone)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -198,13 +198,13 @@ func (h *MasterHandler) GetClient(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		b, err := scanBooking(rows)
 		if err != nil {
-			httpx.Error(w, r, http.StatusInternalServerError, "internal")
+			httpx.Internal(w, r, err)
 			return
 		}
 		history = append(history, *b)
 	}
 	if err := rows.Err(); err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	httpx.JSON(w, http.StatusOK, map[string]any{"client": clients[0], "bookings": history})
@@ -233,7 +233,7 @@ func (h *MasterHandler) PutClientNote(w http.ResponseWriter, r *http.Request) {
 	var exists bool
 	if err := h.DB.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM bookings WHERE master_id = $1 AND client_phone = $2)`,
 		m.ID, phone).Scan(&exists); err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	if !exists {
@@ -244,7 +244,7 @@ func (h *MasterHandler) PutClientNote(w http.ResponseWriter, r *http.Request) {
 	if _, err := h.DB.Exec(ctx, `INSERT INTO client_notes (master_id, client_phone, note) VALUES ($1, $2, $3)
 		ON CONFLICT (master_id, client_phone) DO UPDATE SET note = EXCLUDED.note, updated_at = now()`,
 		m.ID, phone, note); err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	httpx.JSON(w, http.StatusOK, map[string]string{"note": note})

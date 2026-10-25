@@ -30,6 +30,10 @@ type Config struct {
 
 	// TelegramBotToken is from @BotFather; without it notifications go to the log.
 	TelegramBotToken string
+
+	// LogFormat is "text" (key=value, easy to read in `docker compose logs`)
+	// or "json" (for a log collector).
+	LogFormat string
 }
 
 func Load() Config {
@@ -50,6 +54,7 @@ func Load() Config {
 		PhotosDir:    getEnv("PHOTOS_DIR", "data/photos"),
 
 		TelegramBotToken: getEnv("TELEGRAM_BOT_TOKEN", ""),
+		LogFormat:        getEnv("LOG_FORMAT", "text"),
 	}
 }
 

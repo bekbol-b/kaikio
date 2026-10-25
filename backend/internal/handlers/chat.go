@@ -77,7 +77,7 @@ func addMessage(w http.ResponseWriter, r *http.Request, db *pgxpool.Pool, bookin
 	err := db.QueryRow(r.Context(), `INSERT INTO booking_messages (booking_id, author, body) VALUES ($1, $2, $3)
 		RETURNING id, created_at`, bookingID, author, req.Body).Scan(&m.ID, &m.CreatedAt)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return nil, false
 	}
 	return &m, true
@@ -92,7 +92,7 @@ func (h *PublicHandler) bookingIDByToken(w http.ResponseWriter, r *http.Request)
 		return 0, false
 	}
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return 0, false
 	}
 	return id, true
@@ -105,7 +105,7 @@ func (h *PublicHandler) ListMessages(w http.ResponseWriter, r *http.Request) {
 	}
 	list, err := messages(r.Context(), h.DB, id, "client")
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	httpx.JSON(w, http.StatusOK, list)
@@ -135,7 +135,7 @@ func (h *MasterHandler) masterBookingID(w http.ResponseWriter, r *http.Request) 
 	err := h.DB.QueryRow(r.Context(), `SELECT EXISTS (SELECT 1 FROM bookings WHERE id = $1 AND master_id = $2)`,
 		id, master.ID).Scan(&found)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return 0, false
 	}
 	if !found {
@@ -152,7 +152,7 @@ func (h *MasterHandler) ListMessages(w http.ResponseWriter, r *http.Request) {
 	}
 	list, err := messages(r.Context(), h.DB, id, "master")
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	httpx.JSON(w, http.StatusOK, list)
@@ -198,7 +198,7 @@ func (h *MasterHandler) ListChats(w http.ResponseWriter, r *http.Request) {
 			WHERE booking_id = b.id ORDER BY id DESC LIMIT 1) last ON true
 		WHERE b.master_id = $1 ORDER BY last.created_at DESC LIMIT 100`, master.ID)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -207,13 +207,13 @@ func (h *MasterHandler) ListChats(w http.ResponseWriter, r *http.Request) {
 		var c Chat
 		if err := rows.Scan(&c.BookingID, &c.ClientName, &c.ServiceName, &c.StartsAt, &c.Status,
 			&c.LastAuthor, &c.LastBody, &c.LastAt, &c.Unread); err != nil {
-			httpx.Error(w, r, http.StatusInternalServerError, "internal")
+			httpx.Internal(w, r, err)
 			return
 		}
 		list = append(list, c)
 	}
 	if rows.Err() != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, rows.Err())
 		return
 	}
 	httpx.JSON(w, http.StatusOK, list)
