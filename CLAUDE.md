@@ -2,7 +2,7 @@
 
 Онлайн-запись к мастерам в Бишкеке (барберы, бьюти-мастера). Мастер получает страницу записи `kaikio.com/<slug>`, клиент выбирает услугу и время без переписки. Интерфейс и ошибки API на трёх языках: ky, ru, en.
 
-Подробнее: [docs/architecture.md](docs/architecture.md) (как устроено), [docs/domain.md](docs/domain.md) (термины и правила записи), [docs/workflow.md](docs/workflow.md) (задачи, ветки, PR), [docs/adr/](docs/adr/) (почему решено именно так).
+Подробнее: [docs/architecture.md](docs/architecture.md) (как устроено), [docs/domain.md](docs/domain.md) (термины и правила записи), [docs/workflow.md](docs/workflow.md) (задачи, ветки, PR), [docs/database.md](docs/database.md) (схема и правила базы), [docs/adr/](docs/adr/) (почему решено именно так).
 
 ## Структура
 
@@ -32,7 +32,8 @@ make e2e         # Playwright; нужны API на :8080 и `vite preview` на 
 
 - Одна задача (issue) = одна ветка от `stage` = один PR в `stage`. Ветки `feat/…`, `fix/…`, `docs/…`, `chore/…`. Коммиты по Conventional Commits: `feat(api): …`. `stage` идёт на staging, `main` — это прод; в `main` попадает только PR выпуска `stage` → `main` и срочные фиксы (подробно в [docs/workflow.md](docs/workflow.md)).
 - Каждый PR с видимыми изменениями добавляет строку в `CHANGELOG.md`, раздел `Unreleased`.
-- Схема БД меняется только новой миграцией `NNNN_name.sql`. Применённые миграции не редактировать.
+- Схема БД меняется только новой миграцией `NNNN_name.sql`. Применённые миграции не редактировать. Новые таблицы и колонки — по правилам [docs/database.md](docs/database.md) (имена, индекс на каждый FK, каскад только для деталей, секреты хешем).
+- Новый код бэкенда — по слоям [ADR 0011](docs/adr/0011-backend-layers.md): в хендлере нет SQL и бизнес-правил, правила в пакете области, SQL в хранилище. Статусы брони меняются только через таблицу переходов. Ошибку 500 всегда писать в лог.
 - Время хранится в `timestamptz`; часовой пояс мастера в `masters.timezone` (по умолчанию `Asia/Bishkek`). Деньги — целые сомы (`INT`).
 - Защиту от двойной записи держит exclusion constraint `bookings_no_overlap`. Не заменяй его проверкой в коде, проверка в коде нужна только для понятной ошибки.
 - Любой новый текст для пользователя добавляется сразу на ky, ru и en (бэкенд: `internal/i18n`, фронт: `src/locales`). Ошибки API: `{"error": "<код>", "message": "<текст>"}` через `httpx.Error`.

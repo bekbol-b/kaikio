@@ -42,6 +42,10 @@ Kaikio — монорепо из Go API, React-приложения и стат�
 - `internal/telegram` — Bot API по HTTP без библиотек: отправка и long polling (`getUpdates`). `handlers/notify.go` решает, кому и что писать, и раз в минуту шлёт напоминания ([ADR 0009](adr/0009-telegram-bot.md)). Без `TELEGRAM_BOT_TOKEN` пишет в лог.
 - `internal/db` — подключение и простой раннер миграций (`schema_migrations`).
 
+### Куда идём
+
+Сейчас HTTP, правила и SQL живут вместе в `internal/handlers`. Целевая схема — модульный монолит: транспорт (`internal/http`) → пакет области (`booking`, `catalog`, …) → хранилище (`store/postgres`, sqlc), подробно в [ADR 0011](adr/0011-backend-layers.md). Код переносится по одной области за PR, начиная с брони; новые области сразу пишутся так. Правила базы — [docs/database.md](database.md).
+
 ## Ключевые решения
 
 - Пересечения броней запрещены на уровне БД (`EXCLUDE USING gist` на `tstzrange`) — см. [ADR 0002](adr/0002-postgres.md).
