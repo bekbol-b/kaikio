@@ -124,9 +124,9 @@ docs/kaikio/
 
 | ID | Функция | Категория | Точка входа | Статус | Описание |
 |---|---|---|---|---|---|
-| PHO-01 | Загрузка фото | API + UI | `POST /api/master/photos`; экран `/photos` | не начато | [photos/upload-photo.md](04-features/photos/upload-photo.md) |
-| PHO-02 | Список, порядок и удаление фото | API + UI | `GET /api/master/photos`, `PUT /api/master/photos/order`, `DELETE /api/master/photos/{id}` | не начато | [photos/manage-photos.md](04-features/photos/manage-photos.md) |
-| PHO-03 | Отдача фото | API | `GET /api/public/photos/{key...}` | не начато | [photos/serve-photo.md](04-features/photos/serve-photo.md) |
+| PHO-01 | Загрузка фото | API + UI | `POST /api/master/photos`; экран `/photos` | готово | [photos/upload-photo.md](04-features/photos/upload-photo.md) |
+| PHO-02 | Список, порядок и удаление фото | API + UI | `GET /api/master/photos`, `PUT /api/master/photos/order`, `DELETE /api/master/photos/{id}` | готово | [photos/manage-photos.md](04-features/photos/manage-photos.md) |
+| PHO-03 | Отдача фото | API | `GET /api/public/photos/{key...}` | готово | [photos/serve-photo.md](04-features/photos/serve-photo.md) |
 
 ### Чат по записи
 
