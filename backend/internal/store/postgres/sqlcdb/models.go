@@ -36,13 +36,16 @@ type Booking struct {
 }
 
 type BookingEvent struct {
-	ID         int64
-	BookingID  int64
-	Actor      string
-	FromStatus string
-	ToStatus   string
-	Message    string
-	CreatedAt  time.Time
+	ID           int64
+	BookingID    int64
+	Actor        string
+	FromStatus   string
+	ToStatus     string
+	Message      string
+	CreatedAt    time.Time
+	Kind         string
+	FromStartsAt *time.Time
+	ToStartsAt   *time.Time
 }
 
 type BookingMessage struct {

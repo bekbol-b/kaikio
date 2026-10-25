@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"kaikio/internal/booking"
 	"kaikio/internal/httpx"
 	"kaikio/internal/models"
 )
@@ -70,14 +71,12 @@ func (h *MasterHandler) CreateBooking(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	endsAt := startsAt.Add(time.Duration(s.DurationMin) * time.Minute)
-	b, err := scanBooking(h.DB.QueryRow(ctx, `
-		INSERT INTO bookings (master_id, service_id, service_name, price, duration_min,
-			client_name, client_phone, client_note, client_locale, starts_at, ends_at, cancel_token, source)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'manual') RETURNING `+bookingCols,
-		m.ID, s.ID, s.Name, s.Price, s.DurationMin, req.ClientName, phone, req.ClientNote,
-		m.Locale, startsAt, endsAt, newToken()))
-	if pgCode(err) == pgExclusionViolation {
+	b, err := h.Bookings.Create(ctx, booking.ByMaster, booking.New{
+		MasterID: m.ID, ServiceID: s.ID, ServiceName: s.Name, Price: s.Price, DurationMin: s.DurationMin,
+		ClientName: req.ClientName, ClientPhone: phone, ClientNote: req.ClientNote, ClientLocale: m.Locale,
+		StartsAt: startsAt, Source: models.SourceManual, Token: newToken(),
+	})
+	if errors.Is(err, booking.ErrSlotTaken) {
 		httpx.Error(w, r, http.StatusConflict, "slot_unavailable")
 		return
 	}

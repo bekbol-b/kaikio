@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"net/http"
 	"strconv"
 	"testing"
@@ -10,7 +11,8 @@ import (
 // Integration test of "can't make it": the master moves or cancels a booking
 // with a message, and the client answers on their booking page.
 func TestMoveAndReschedule(t *testing.T) {
-	srv := testServer(t)
+	env := newTestEnv(t)
+	srv := env.srv
 	m := &client{t: t, base: srv.URL}
 
 	var auth struct {
@@ -113,4 +115,57 @@ func TestMoveAndReschedule(t *testing.T) {
 	c.do("POST", "/api/public/bookings/"+other.CancelToken+"/cancel", nil, http.StatusOK, nil)
 	c.do("POST", "/api/public/bookings/"+other.CancelToken+"/reschedule", map[string]any{"starts_at": at(14, 0)}, http.StatusConflict, nil)
 	m.do("POST", "/api/master/bookings/"+strconv.FormatInt(other.ID, 10)+"/move", map[string]string{"starts_at": local(14)}, http.StatusConflict, nil)
+
+	// The first booking's history, with who did what and the times of each move.
+	rows, err := env.pool.Query(context.Background(), `SELECT kind, actor, from_status, to_status,
+		from_starts_at, to_starts_at, message FROM booking_events WHERE booking_id = $1 ORDER BY id`, first.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	type event struct {
+		kind, actor, from, to string
+		fromAt, toAt          *time.Time
+		message               string
+	}
+	var got []event
+	for rows.Next() {
+		var e event
+		if err := rows.Scan(&e.kind, &e.actor, &e.from, &e.to, &e.fromAt, &e.toAt, &e.message); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, e)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	type want struct {
+		kind, actor, from, to string
+		fromAt, toAt          time.Time
+		message               string
+	}
+	var none time.Time
+	for i, w := range []want{
+		{"created", "client", "confirmed", "confirmed", none, at(12, 0), ""},
+		{"moved", "master", "confirmed", "confirmed", at(12, 0), at(16, 0), "Заболела, извините"},
+		{"moved", "master", "confirmed", "confirmed", at(16, 0), at(12, 0), ""},
+		{"moved", "master", "confirmed", "confirmed", at(12, 0), at(16, 0), ""},
+		{"moved", "master", "confirmed", "confirmed", at(16, 0), at(17, 0), ""},
+		{"accepted", "client", "confirmed", "confirmed", none, none, ""},
+		{"moved", "client", "confirmed", "confirmed", at(17, 0), at(16, 30), ""},
+		{"status", "master", "confirmed", "cancelled_master", none, none, "Уезжаю"},
+		{"moved", "client", "cancelled_master", "confirmed", at(16, 30), at(11, 0), ""},
+	} {
+		if i >= len(got) {
+			t.Fatalf("%d events, want more: %+v", len(got), got)
+		}
+		g := got[i]
+		sameTime := func(p *time.Time, w time.Time) bool { return (p == nil) == w.IsZero() && (p == nil || p.Equal(w)) }
+		if g.kind != w.kind || g.actor != w.actor || g.from != w.from || g.to != w.to || g.message != w.message ||
+			!sameTime(g.fromAt, w.fromAt) || !sameTime(g.toAt, w.toAt) {
+			t.Errorf("event %d = %+v, want %+v", i, g, w)
+		}
+	}
+	if len(got) != 9 {
+		t.Errorf("%d events, want 9", len(got))
+	}
 }

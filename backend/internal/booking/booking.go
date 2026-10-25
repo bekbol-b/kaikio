@@ -1,5 +1,5 @@
-// Package booking holds the rules of a booking: who may change its status
-// and when. It knows nothing about HTTP or SQL (ADR 0011); handlers call the
+// Package booking holds the rules of a booking: who may create, move or
+// change it, and when. It knows nothing about HTTP or SQL (ADR 0011); handlers call the
 // Service, and internal/store/postgres implements Repo.
 package booking
 
@@ -67,6 +67,9 @@ var transitions = []transition{
 	{NoShow, Confirmed, ByMaster, AfterStart},
 	// The client cancels from their booking page until it starts.
 	{Confirmed, CancelledClient, ByClient, BeforeStart},
+	// The master cancelled; the client picks a new time instead
+	// (RescheduleByClient), which brings the booking back.
+	{CancelledMaster, Confirmed, ByClient, Anytime},
 }
 
 // CanChange reports whether by may change a booking that starts at
@@ -82,6 +85,21 @@ func CanChange(by Actor, from, to Status, startsAt, now time.Time) error {
 			return ErrTransition
 		}
 		return nil
+	}
+	return ErrTransition
+}
+
+// CanMove reports whether by may move a booking with this status to
+// another time. The master moves any confirmed booking (the client then
+// accepts or picks another time). The client moves their booking until it
+// starts, and may pick a new time for one the master cancelled.
+func CanMove(by Actor, status Status, startsAt, now time.Time) error {
+	switch {
+	case status == Confirmed && by == ByMaster,
+		status == Confirmed && by == ByClient && now.Before(startsAt):
+		return nil
+	case status != Confirmed && by == ByClient:
+		return CanChange(by, status, Confirmed, startsAt, now)
 	}
 	return ErrTransition
 }

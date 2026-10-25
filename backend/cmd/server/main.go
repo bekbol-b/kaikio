@@ -80,7 +80,7 @@ func main() {
 	master := handlers.NewMasterHandler(pool)
 	master.Photos = photos
 	master.Notify = notify
-	bookings := &booking.Service{Repo: postgres.NewBookingRepo(pool)}
+	bookings := &booking.Service{Repo: postgres.NewBookingRepo(pool), Slots: handlers.Slots{DB: pool}}
 	master.Bookings = bookings
 	public := handlers.NewPublicHandler(pool)
 	public.Photos = photos
