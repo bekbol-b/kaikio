@@ -41,7 +41,7 @@ func RequireAuth(secret string, db *pgxpool.Pool) func(http.Handler) http.Handle
 				`SELECT token_version FROM users WHERE id = $1`, claims.UserID,
 			).Scan(&version)
 			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-				httpx.Error(w, r, http.StatusInternalServerError, "internal")
+				httpx.Internal(w, r, err)
 				return
 			}
 			if err != nil || version != claims.Version {
