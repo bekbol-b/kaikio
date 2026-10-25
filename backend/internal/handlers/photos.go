@@ -9,6 +9,7 @@ import (
 	_ "image/jpeg" // registers the decoders image.DecodeConfig needs
 	_ "image/png"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"path"
@@ -130,7 +131,9 @@ func (h *MasterHandler) UploadPhoto(w http.ResponseWriter, r *http.Request) {
 	p := Photo{URL: photoURL(key), Width: cfg.Width, Height: cfg.Height}
 	err = h.insertPhoto(ctx, m.ID, key, &p)
 	if err != nil {
-		h.Photos.Delete(ctx, key)
+		if err := h.Photos.Delete(ctx, key); err != nil {
+			log.Printf("photos: removing %s after a failed insert: %v", key, err)
+		}
 		if errors.Is(err, errPhotosLimit) {
 			httpx.Error(w, r, http.StatusConflict, "photos_limit")
 			return
@@ -187,7 +190,9 @@ func (h *MasterHandler) DeletePhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// The row is gone, so a file left behind is only wasted space.
-	h.Photos.Delete(r.Context(), key)
+	if err := h.Photos.Delete(r.Context(), key); err != nil {
+		log.Printf("photos: removing %s: %v", key, err)
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 

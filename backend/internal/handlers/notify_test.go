@@ -193,12 +193,18 @@ func TestTelegram(t *testing.T) {
 		t.Fatal(err)
 	}
 	bot.take(t, clientChat, "Напоминание о записи")
-	notify.SendReminders(ctx)
+	if err := notify.SendReminders(ctx); err != nil {
+		t.Fatal(err)
+	}
 	bot.none(t)
 	setStart(90 * time.Minute)
-	notify.SendReminders(ctx)
+	if err := notify.SendReminders(ctx); err != nil {
+		t.Fatal(err)
+	}
 	bot.take(t, clientChat, "сегодня")
-	notify.SendReminders(ctx)
+	if err := notify.SendReminders(ctx); err != nil {
+		t.Fatal(err)
+	}
 	bot.none(t)
 
 	// A booking made an hour ahead gets no "a day before" reminder.
@@ -207,7 +213,9 @@ func TestTelegram(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	notify.SendReminders(ctx)
+	if err := notify.SendReminders(ctx); err != nil {
+		t.Fatal(err)
+	}
 	bot.none(t)
 
 	// The client cancels; /stop disconnects them.

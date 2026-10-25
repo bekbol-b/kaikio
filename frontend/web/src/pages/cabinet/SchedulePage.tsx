@@ -85,6 +85,7 @@ function HoursForm({ schedule }: { schedule: Schedule }) {
     setTemplate(schedule.template);
     setWeek(toWeek(schedule.working_hours));
     if (schedule.cycle) setCycleStart(schedule.cycle.start);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- savedKey stands for these fields on purpose
   }, [savedKey]);
 
   const shift = template === "2/2";

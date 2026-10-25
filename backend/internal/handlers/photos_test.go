@@ -14,7 +14,9 @@ import (
 
 func jpegOf(w, h int) []byte {
 	var buf bytes.Buffer
-	jpeg.Encode(&buf, image.NewRGBA(image.Rect(0, 0, w, h)), nil)
+	if err := jpeg.Encode(&buf, image.NewRGBA(image.Rect(0, 0, w, h)), nil); err != nil {
+		panic(err)
+	}
 	return buf.Bytes()
 }
 
@@ -23,9 +25,16 @@ func (c *client) upload(data []byte, wantStatus int) Photo {
 	c.t.Helper()
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
-	part, _ := mw.CreateFormFile("photo", "work.jpg")
-	part.Write(data)
-	mw.Close()
+	part, err := mw.CreateFormFile("photo", "work.jpg")
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	if _, err := part.Write(data); err != nil {
+		c.t.Fatal(err)
+	}
+	if err := mw.Close(); err != nil {
+		c.t.Fatal(err)
+	}
 	req, _ := http.NewRequest("POST", c.base+"/api/master/photos", &body)
 	req.Header.Set("Content-Type", mw.FormDataContentType())
 	req.Header.Set("Authorization", "Bearer "+c.token)
@@ -39,7 +48,9 @@ func (c *client) upload(data []byte, wantStatus int) Photo {
 		c.t.Fatalf("upload: status %d, want %d (%s)", resp.StatusCode, wantStatus, b)
 	}
 	var p Photo
-	json.NewDecoder(resp.Body).Decode(&p)
+	if err := json.NewDecoder(resp.Body).Decode(&p); err != nil {
+		c.t.Fatal(err)
+	}
 	return p
 }
 

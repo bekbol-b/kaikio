@@ -49,6 +49,7 @@ function Viewer({ photos, start, name, onClose }: { photos: Photo[]; start: numb
   useEffect(() => {
     const el = track.current;
     if (el) el.scrollLeft = start * el.clientWidth;
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- only on open, see above
   }, []);
 
   useEffect(() => {
