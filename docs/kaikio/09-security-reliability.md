@@ -71,7 +71,7 @@
 - **Факт.** Тело JSON ограничено 1 МБ (`httpx.Decode`), загрузка фото — 8 МБ на сервере и 9 МБ в nginx.
 - **Факт.** Тексты на страницах выводит React, который экранирует их. Превью ссылки собирает HTML на сервере и экранирует значения `html.EscapeString` (`handlers/page.go:145`).
 - **Факт.** `i18next` с `escapeValue: false` ([platform/languages.md](04-features/platform/languages.md)); в `frontend/web/src` не найдено `dangerouslySetInnerHTML` (**проверить при изменениях**).
-- **Фото.** Сервер проверяет формат по заголовку файла, не удаляет EXIF (в том числе геолокацию), отдаёт файл с `X-Content-Type-Options: nosniff` и кэшем на год ([photos/upload-photo.md](04-features/photos/upload-photo.md), [photos/serve-photo.md](04-features/photos/serve-photo.md)).
+- **Фото.** Сервер проверяет формат по заголовку файла и не удаляет EXIF (в том числе геолокацию). Через интерфейс EXIF не попадает: браузер пересобирает JPEG через `canvas` (**вывод**). Файл отдаётся с `X-Content-Type-Options: nosniff` и кэшем на год ([photos/upload-photo.md](04-features/photos/upload-photo.md), [photos/serve-photo.md](04-features/photos/serve-photo.md)).
 
 ## Заголовки и транспорт
 
@@ -116,7 +116,7 @@
 | SEC-07 | Код привязки Telegram мастера можно перехватить, если его переслали; нет уникальности `telegram_chat_id` | средний | [telegram/master-link.md](04-features/telegram/master-link.md) |
 | SEC-08 | Нет заголовков безопасности (CSP, `X-Frame-Options`, `Referrer-Policy`) | средний | раздел «Заголовки и транспорт» |
 | SEC-09 | Выход мастера не отзывает JWT | низкий | [cabinet/layout.md](04-features/cabinet/layout.md) |
-| SEC-10 | EXIF фото не удаляется | средний | [photos/upload-photo.md](04-features/photos/upload-photo.md) |
+| SEC-10 | Сервер не удаляет EXIF фото; через интерфейс он не попадает, но прямой запрос к API его сохранит | низкий | [photos/upload-photo.md](04-features/photos/upload-photo.md) |
 | SEC-11 | Отзыв можно оставить по чужой ссылке на прошедшую неотмеченную запись | низкий | [reviews/leave-review.md](04-features/reviews/leave-review.md) |
 | SEC-12 | Ссылки-токены в журнале при работе без бота или почты | низкий | раздел «Секреты и токены» |
 | SEC-13 | Фишинг входа клиента: злоумышленник присылает свою ссылку входа (бот предупреждает) | низкий | [client-account/telegram-login.md](04-features/client-account/telegram-login.md) |

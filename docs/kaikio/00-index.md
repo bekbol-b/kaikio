@@ -183,14 +183,14 @@ docs/kaikio/
 | ID | Пункт | Категория | Точка входа | Статус | Описание |
 |---|---|---|---|---|---|
 | INF-01 | Миграции и их запуск | Данные | `db.RunMigrations` в `main.go` | описано в документе | [03-data/schema.md](03-data/schema.md), раздел «Миграции» |
-| INF-02 | Проверка живости | API | `GET /health` | не начато | [08-operations.md](08-operations.md), раздел «Проверка живости» |
-| INF-03 | Журнал запросов и перехват паники | Middleware | `middleware.Log` | не начато | [08-operations.md](08-operations.md), раздел «Журналы» |
-| INF-04 | Ограничение частоты запросов | Middleware | `internal/ratelimit` | не начато | [09-security-reliability.md](09-security-reliability.md), раздел «Ограничение частоты» |
-| INF-05 | Отправка почты | Фон | `mail.Resend`, `mail.Log` | не начато | [08-operations.md](08-operations.md), раздел «Почта» |
-| INF-06 | Конфигурация через переменные окружения | Конфиг | `config.Load` | не начато | [08-operations.md](08-operations.md), раздел «Конфигурация» |
-| INF-07 | Развёртывание: compose, nginx, Cloudflare Tunnel | Инфраструктура | `docker-compose.yml`, `docker-compose.staging.yml`, `frontend/nginx.conf` | не начато | [08-operations.md](08-operations.md), раздел «Развёртывание» |
-| INF-08 | CI | Инфраструктура | `.github/workflows/ci.yml` | не начато | [10-testing.md](10-testing.md), раздел «CI» |
-| INF-09 | Остановка сервера | Фон | `main.go`, `srv.Shutdown`, `notify.Wait` | не начато | [08-operations.md](08-operations.md), раздел «Запуск и остановка» |
+| INF-02 | Проверка живости | API | `GET /health` | описано в документе | [08-operations.md](08-operations.md), раздел «Проверка живости» |
+| INF-03 | Журнал запросов и перехват паники | Middleware | `middleware.Log` | описано в документе | [08-operations.md](08-operations.md), раздел «Журналы» |
+| INF-04 | Ограничение частоты запросов | Middleware | `internal/ratelimit` | описано в документе | [09-security-reliability.md](09-security-reliability.md), раздел «Ограничение частоты» |
+| INF-05 | Отправка почты | Фон | `mail.Resend`, `mail.Log` | описано в документе | [08-operations.md](08-operations.md), раздел «Почта» |
+| INF-06 | Конфигурация через переменные окружения | Конфиг | `config.Load` | описано в документе | [08-operations.md](08-operations.md), раздел «Конфигурация» |
+| INF-07 | Развёртывание: compose, nginx, Cloudflare Tunnel | Инфраструктура | `docker-compose.yml`, `docker-compose.staging.yml`, `frontend/nginx.conf` | описано в документе | [08-operations.md](08-operations.md), раздел «Развёртывание» |
+| INF-08 | CI | Инфраструктура | `.github/workflows/ci.yml` | описано в документе | [10-testing.md](10-testing.md), раздел «CI» |
+| INF-09 | Остановка сервера | Фон | `main.go`, `srv.Shutdown`, `notify.Wait` | описано в документе | [08-operations.md](08-operations.md), раздел «Запуск и остановка» |
 | INF-10 | Таблицы бизнеса: участники, сотрудники, клиенты (этап expand) | Данные | миграция `0017` | описано в документе | [03-data/decisions.md](03-data/decisions.md), решения 9 и 10 |
 
 ### Найденные пробелы
@@ -199,11 +199,27 @@ docs/kaikio/
 
 | ID | Пункт | Категория | Где видно | Статус | Описание |
 |---|---|---|---|---|---|
-| GAP-01 | Удаление аккаунта и данных | Отсутствует | нет маршрута; `ON DELETE CASCADE` от `users` | не начато | [07-gaps.md](07-gaps.md) |
-| GAP-02 | Настройка горизонта, минимального срока и часового пояса | Отсутствует | колонки `booking_horizon_days`, `min_notice_min`, `timezone` не меняются через API | не начато | [07-gaps.md](07-gaps.md) |
-| GAP-03 | Просмотр истории записи | Отсутствует | `booking_events` только пишется | не начато | [07-gaps.md](07-gaps.md) |
-| GAP-04 | Управление сотрудниками и ролями | Отсутствует | таблицы `staff`, `business_members` без API | не начато | [07-gaps.md](07-gaps.md) |
-| GAP-05 | Резервные копии | Отсутствует | в репозитории нет скриптов | не начато | [07-gaps.md](07-gaps.md) |
+| GAP-01 | Удаление аккаунта и данных | Отсутствует | нет маршрута; `ON DELETE CASCADE` от `users` | пробел | [07-gaps.md](07-gaps.md) |
+| GAP-02 | Настройка горизонта, минимального срока и часового пояса | Отсутствует | колонки `booking_horizon_days`, `min_notice_min`, `timezone` не меняются через API | пробел | [07-gaps.md](07-gaps.md) |
+| GAP-03 | Просмотр истории записи | Отсутствует | `booking_events` только пишется | пробел | [07-gaps.md](07-gaps.md) |
+| GAP-04 | Управление сотрудниками и ролями | Отсутствует | таблицы `staff`, `business_members` без API | пробел | [07-gaps.md](07-gaps.md) |
+| GAP-05 | Резервные копии | Отсутствует | в репозитории нет скриптов | пробел | [07-gaps.md](07-gaps.md) |
+| GAP-06 | Администрирование платформы | Отсутствует | нет роли и маршрутов администратора | пробел | [07-gaps.md](07-gaps.md) |
+| GAP-07 | Мониторинг и сбор ошибок | Отсутствует | нет внешнего мониторинга и сбора ошибок | пробел | [07-gaps.md](07-gaps.md) |
+| GAP-08 | Согласие на обработку данных | Отсутствует | нет согласия и политики в интерфейсе записи | пробел | [07-gaps.md](07-gaps.md) |
+
+## Итог сверки
+
+Сверка сделана 25.10.2026 по коду ветки `stage` на коммите `fbc3899`.
+
+| Что | Результат |
+|---|---|
+| Пункты инвентаря | 69: 51 «готово», 10 «описано в документе», 8 «пробел», 0 «не начато» |
+| Разделы `04-features/` | 14, в каждом `README.md`; 51 карточка |
+| HTTP-маршруты | 56 из 56 в `cmd/server/main.go` описаны в карточках или в `08-operations.md` |
+| Маршруты SPA | все пути из `frontend/web/src/main.tsx` описаны в карточках или в `02-architecture.md` |
+| Таблицы базы | 19 из 19 из миграций описаны в [03-data/schema.md](03-data/schema.md) |
+| Реестр находок | [07-gaps.md](07-gaps.md): 8 GAP, 45 DEF, 5 DOC, 11 UNC; [09-security-reliability.md](09-security-reliability.md): 13 SEC, 4 REL |
 
 ## Порядок работы
 
@@ -213,4 +229,4 @@ docs/kaikio/
 4. `01-overview.md`, `06-scaling.md`, `08-operations.md`, `09-security-reliability.md`, `10-testing.md`.
 5. Сверка инвентаря и `07-gaps.md`.
 
-Следующий раздел: карточки `04-features/`.
+Все разделы написаны. Незакрытых пунктов нет.
