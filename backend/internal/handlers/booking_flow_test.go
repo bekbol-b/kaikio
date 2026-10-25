@@ -186,7 +186,7 @@ func (c *client) do(method, path string, body any, wantStatus int, out any) {
 	defer resp.Body.Close()
 	if resp.StatusCode != wantStatus {
 		var e map[string]any
-		json.NewDecoder(resp.Body).Decode(&e)
+		_ = json.NewDecoder(resp.Body).Decode(&e) // only for the failure message
 		c.t.Fatalf("%s %s: status %d, want %d (%v)", method, path, resp.StatusCode, wantStatus, e)
 	}
 	if out != nil {

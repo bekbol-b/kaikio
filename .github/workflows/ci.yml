@@ -34,6 +34,11 @@ jobs:
       - name: gofmt
         run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
       - run: go vet ./...
+      - name: golangci-lint (errcheck, layers of ADR 0011)
+        uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.15.0
+          working-directory: backend
       - name: go test (unit + integration on Postgres)
         run: go test -race -count=1 ./...
         env:
@@ -53,6 +58,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/web/package-lock.json
       - run: npm ci
+      - run: npm run lint
       - run: npm run build
       - uses: actions/upload-artifact@v4
         with:

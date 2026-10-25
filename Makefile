@@ -27,10 +27,11 @@ test: ## Go unit + integration tests (needs `make test-db`) and frontend build
 test-unit: ## Go unit tests only, no database
 	cd backend && go test ./...
 
-lint: ## gofmt check, go vet, TypeScript typecheck
+lint: ## gofmt, go vet, golangci-lint, oxlint, TypeScript typecheck
 	cd backend && test -z "$$(gofmt -l .)" || (gofmt -l . && exit 1)
 	cd backend && go vet ./...
-	cd frontend/web && npm run typecheck
+	cd backend && golangci-lint run ./...
+	cd frontend/web && npm run lint && npm run typecheck
 
 fmt: ## Format Go code
 	cd backend && gofmt -w .

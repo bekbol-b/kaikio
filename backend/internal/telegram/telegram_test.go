@@ -16,7 +16,9 @@ func TestClient(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/botSECRET/sendMessage":
-			json.NewDecoder(r.Body).Decode(&got)
+			if err := json.NewDecoder(r.Body).Decode(&got); err != nil {
+				t.Error(err)
+			}
 			w.Write([]byte(`{"ok":true,"result":{}}`))
 		case "/botSECRET/getMe":
 			w.Write([]byte(`{"ok":true,"result":{"username":"kaikio_bot"}}`))

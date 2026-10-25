@@ -146,8 +146,11 @@ func TestCachedShell(t *testing.T) {
 		return s
 	}
 
-	if get() != "<html>v1</html>" || get() != "<html>v1</html>" {
-		t.Fatal("first version")
+	// Twice: the second call comes from the cache.
+	for range 2 {
+		if s := get(); s != "<html>v1</html>" {
+			t.Fatalf("first version: %q", s)
+		}
 	}
 	version = "v2"
 	if s := get(); s != "<html>v2</html>" {
