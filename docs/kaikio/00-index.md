@@ -172,9 +172,9 @@ docs/kaikio/
 
 | ID | Функция | Категория | Точка входа | Статус | Описание |
 |---|---|---|---|---|---|
-| PLT-01 | Языки интерфейса и сообщений об ошибках | API + UI | `i18n.FromRequest`; `frontend/web/src/i18n.ts` | не начато | [platform/languages.md](04-features/platform/languages.md) |
-| PLT-02 | Тема и установка как приложение (PWA) | UI | `theme.ts`; `vite-plugin-pwa` в `vite.config.ts` | не начато | [platform/theme-and-pwa.md](04-features/platform/theme-and-pwa.md) |
-| PLT-03 | Лендинги kaikio.com и kaikio.com/pro | Статика | `frontend/landing/` | не начато | [platform/landings.md](04-features/platform/landings.md) |
+| PLT-01 | Языки интерфейса и сообщений об ошибках | API + UI | `i18n.FromRequest`; `frontend/web/src/i18n.ts` | готово | [platform/languages.md](04-features/platform/languages.md) |
+| PLT-02 | Тема и установка как приложение (PWA) | UI | `theme.ts`; `vite-plugin-pwa` в `vite.config.ts` | готово | [platform/theme-and-pwa.md](04-features/platform/theme-and-pwa.md) |
+| PLT-03 | Лендинги kaikio.com и kaikio.com/pro | Статика | `frontend/landing/` | готово | [platform/landings.md](04-features/platform/landings.md) |
 
 ### Инфраструктура
 
