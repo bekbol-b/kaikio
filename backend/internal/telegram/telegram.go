@@ -150,9 +150,14 @@ func (c Client) Username(ctx context.Context) (string, error) {
 // it tries again, waiting first wait and then twice as long each time, so a
 // network hiccup during a deploy doesn't leave the server without its bot.
 // An answer from Telegram itself, such as a wrong token, is not retried.
+// Each try gets at most five times the first wait, so a Telegram that hangs instead of
+// failing doesn't hold the start for the full HTTP timeout.
 func (c Client) StartUsername(ctx context.Context, tries int, wait time.Duration) (string, error) {
+	limit := wait * 5
 	for i := 1; ; i++ {
-		name, err := c.Username(ctx)
+		try, cancel := context.WithTimeout(ctx, limit)
+		name, err := c.Username(try)
+		cancel()
 		var api *APIError
 		if err == nil || errors.As(err, &api) || i >= tries || ctx.Err() != nil {
 			return name, err

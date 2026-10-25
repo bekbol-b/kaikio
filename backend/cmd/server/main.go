@@ -45,8 +45,12 @@ func main() {
 	notify := &handlers.Notifier{DB: pool, Bot: telegram.Log{}, PublicURL: cfg.PublicURL, AppURL: cfg.AppURL}
 	if cfg.TelegramBotToken != "" {
 		bot := telegram.Client{Token: cfg.TelegramBotToken}
-		// Up to about a minute in all: 2+4+8+16+32 seconds between tries.
-		if name, err := bot.StartUsername(context.Background(), 6, 2*time.Second); err != nil {
+		// The API doesn't serve until this returns, so give Telegram at most
+		// 30 seconds: tries 2, 4, 8 and 16 seconds apart, 10 seconds each.
+		start, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		name, err := bot.StartUsername(start, 5, 2*time.Second)
+		cancel()
+		if err != nil {
 			log.Printf("telegram bot not started: %v", err)
 		} else {
 			notify.Bot, notify.BotName = bot, name

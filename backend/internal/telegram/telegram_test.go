@@ -49,8 +49,12 @@ func TestClient(t *testing.T) {
 
 func TestStartUsername(t *testing.T) {
 	var calls atomic.Int32
+	hang := make(chan struct{})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
+		case strings.HasPrefix(r.URL.Path, "/botSLOW/"):
+			calls.Add(1)
+			<-hang // answers only when the test ends
 		case strings.HasPrefix(r.URL.Path, "/botWRONG/"):
 			calls.Add(1)
 			w.Write([]byte(`{"ok":false,"description":"Unauthorized"}`))
@@ -63,6 +67,7 @@ func TestStartUsername(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
+	defer close(hang)
 	ctx := context.Background()
 
 	name, err := Client{Token: "SECRET", BaseURL: srv.URL}.StartUsername(ctx, 5, time.Millisecond)
@@ -76,5 +81,13 @@ func TestStartUsername(t *testing.T) {
 	calls.Store(-10) // never answers
 	if _, err := (Client{Token: "SECRET", BaseURL: srv.URL}).StartUsername(ctx, 3, time.Millisecond); err == nil || calls.Load() != -7 {
 		t.Fatalf("gave up with %v after %d calls", err, calls.Load()+10)
+	}
+	calls.Store(0)
+	begin := time.Now()
+	if _, err := (Client{Token: "SLOW", BaseURL: srv.URL}).StartUsername(ctx, 2, 10*time.Millisecond); err == nil || calls.Load() != 2 {
+		t.Fatalf("hanging telegram: %v after %d calls", err, calls.Load())
+	}
+	if d := time.Since(begin); d > 2*time.Second {
+		t.Fatalf("hanging telegram held the start for %v", d)
 	}
 }
