@@ -36,7 +36,7 @@ const PROFILE_PAGES: { to: string; key: string }[] = [
 ];
 
 // Pages with two columns on a computer; the rest are a single, narrower column.
-const WIDE = ["/calendar", "/clients", "/messages", "/profile", "/photos"];
+const WIDE = ["/calendar", "/clients", "/messages", "/services", "/profile", "/photos"];
 
 export default function CabinetLayout() {
   const { pathname } = useLocation();
