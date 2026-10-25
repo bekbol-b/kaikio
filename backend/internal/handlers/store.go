@@ -42,82 +42,9 @@ func masterBySlug(ctx context.Context, db *pgxpool.Pool, slug string) (*models.M
 		`SELECT `+masterCols+` FROM masters WHERE slug = $1 AND is_published`, strings.ToLower(slug)))
 }
 
-func loadHours(ctx context.Context, db *pgxpool.Pool, masterID int64) ([]schedule.Interval, error) {
-	rows, err := db.Query(ctx, `SELECT weekday,
-		EXTRACT(HOUR FROM start_time)::int * 60 + EXTRACT(MINUTE FROM start_time)::int,
-		CASE WHEN end_time = '00:00' THEN 1440
-		     ELSE EXTRACT(HOUR FROM end_time)::int * 60 + EXTRACT(MINUTE FROM end_time)::int END
-		FROM working_hours WHERE master_id = $1 ORDER BY weekday, start_time`, masterID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []schedule.Interval
-	for rows.Next() {
-		var iv schedule.Interval
-		if err := rows.Scan(&iv.Weekday, &iv.StartMin, &iv.EndMin); err != nil {
-			return nil, err
-		}
-		out = append(out, iv)
-	}
-	return out, rows.Err()
-}
-
-// loadBusy returns confirmed bookings and time off overlapping [from, to).
-// loadBusy returns confirmed bookings and time off overlapping [from, to),
-// leaving out the booking exceptBooking (0 for none) that is being moved.
-func loadBusy(ctx context.Context, q interface {
-	Query(context.Context, string, ...any) (pgx.Rows, error)
-}, masterID int64, from, to time.Time, exceptBooking int64) ([]schedule.Busy, error) {
-	rows, err := q.Query(ctx, `
-		SELECT starts_at, ends_at FROM bookings
-		 WHERE master_id = $1 AND status = 'confirmed' AND starts_at < $3 AND ends_at > $2 AND id <> $4
-		UNION ALL
-		SELECT starts_at, ends_at FROM time_off
-		 WHERE master_id = $1 AND starts_at < $3 AND ends_at > $2`, masterID, from, to, exceptBooking)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []schedule.Busy
-	for rows.Next() {
-		var b schedule.Busy
-		if err := rows.Scan(&b.Start, &b.End); err != nil {
-			return nil, err
-		}
-		out = append(out, b)
-	}
-	return out, rows.Err()
-}
-
+// masterLoc is the master's time zone.
 func masterLoc(m *models.Master) *time.Location {
-	if loc, err := time.LoadLocation(m.Timezone); err == nil {
-		return loc
-	}
-	loc, _ := time.LoadLocation("Asia/Bishkek")
-	return loc
-}
-
-// masterCycle is the master's shift cycle, or the zero Cycle (every day
-// follows the weekly hours).
-func masterCycle(m *models.Master) schedule.Cycle {
-	if m.CycleOn == nil || m.CycleOff == nil || m.CycleStart == nil {
-		return schedule.Cycle{}
-	}
-	return schedule.Cycle{On: *m.CycleOn, Off: *m.CycleOff, Start: *m.CycleStart}
-}
-
-func slotsInput(m *models.Master, hours []schedule.Interval, busy []schedule.Busy, durationMin int, now time.Time) schedule.SlotsInput {
-	return schedule.SlotsInput{
-		Loc:      masterLoc(m),
-		Hours:    hours,
-		Cycle:    masterCycle(m),
-		Busy:     busy,
-		Duration: time.Duration(durationMin) * time.Minute,
-		Step:     time.Duration(m.SlotStepMin) * time.Minute,
-		Earliest: now.Add(time.Duration(m.MinNoticeMin) * time.Minute),
-		Latest:   now.AddDate(0, 0, m.BookingHorizonDays),
-	}
+	return schedule.Location(m.Timezone)
 }
 
 const bookingCols = `id, service_id, service_name, price, duration_min, client_name, client_phone,
