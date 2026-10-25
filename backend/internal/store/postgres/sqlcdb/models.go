@@ -33,6 +33,8 @@ type Booking struct {
 	TelegramChatID *int64
 	Reminded24hAt  *time.Time
 	Reminded2hAt   *time.Time
+	StaffID        int64
+	ClientID       int64
 }
 
 type BookingEvent struct {
@@ -55,6 +57,23 @@ type BookingMessage struct {
 	Body      string
 	CreatedAt time.Time
 	ReadAt    *time.Time
+}
+
+type BusinessMember struct {
+	MasterID  int64
+	UserID    int64
+	Role      string
+	CreatedAt time.Time
+}
+
+type Client struct {
+	ID        int64
+	MasterID  int64
+	Phone     string
+	Name      string
+	Note      string
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 type ClientLogin struct {
@@ -162,6 +181,17 @@ type Service struct {
 	UpdatedAt    time.Time
 	Details      []byte
 	Translations []byte
+}
+
+type Staff struct {
+	ID          int64
+	MasterID    int64
+	UserID      *int64
+	DisplayName string
+	IsActive    bool
+	SortOrder   int32
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 type TimeOff struct {

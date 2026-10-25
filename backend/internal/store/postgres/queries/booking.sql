@@ -12,11 +12,22 @@ SELECT id, master_id, status, starts_at, duration_min, moved_from FROM bookings
 
 -- name: InsertBooking :one
 -- The name, price and length are copied, so the booking keeps them
--- when the master edits the service later.
-INSERT INTO bookings (master_id, service_id, service_name, price, duration_min, client_name, client_phone,
-                      client_note, client_locale, starts_at, ends_at, cancel_token, source, telegram_chat_id)
-VALUES (@master_id, @service_id, @service_name, @price, @duration_min, @client_name, @client_phone,
-        @client_note, @client_locale, @starts_at, @ends_at, @cancel_token, @source, @telegram_chat_id)
+-- when the master edits the service later. The client row is made or gets
+-- the latest name; the work goes to the master as their one staff row
+-- (ADR 0013, until a salon can pick someone).
+WITH client AS (
+    INSERT INTO clients (master_id, phone, name) VALUES (@master_id, @client_phone, @client_name)
+    ON CONFLICT (master_id, phone) DO UPDATE SET name = EXCLUDED.name
+    RETURNING id
+)
+INSERT INTO bookings (master_id, staff_id, client_id, service_id, service_name, price, duration_min,
+                      client_name, client_phone, client_note, client_locale, starts_at, ends_at,
+                      cancel_token, source, telegram_chat_id)
+SELECT @master_id, (SELECT s.id FROM staff s WHERE s.master_id = @master_id ORDER BY s.id LIMIT 1),
+       client.id, @service_id, @service_name, @price, @duration_min,
+       @client_name, @client_phone, @client_note, @client_locale, @starts_at, @ends_at,
+       @cancel_token, @source, @telegram_chat_id
+  FROM client
 RETURNING id;
 
 -- name: SetBookingStatus :exec

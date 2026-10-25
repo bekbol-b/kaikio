@@ -180,11 +180,23 @@ func (h *MasterHandler) PutProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if inserted {
-		if _, err := tx.Exec(ctx, `INSERT INTO working_hours (master_id, weekday, start_time, end_time)
-			SELECT $1, d, '10:00', '19:00' FROM generate_series(1, 6) AS d`, id); err != nil {
+		// A new master owns their business and is its one person on staff (ADR 0013).
+		if _, err := tx.Exec(ctx, `
+			WITH hours AS (
+				INSERT INTO working_hours (master_id, weekday, start_time, end_time)
+				SELECT $1, d, '10:00', '19:00' FROM generate_series(1, 6) AS d
+			), member AS (
+				INSERT INTO business_members (master_id, user_id, role) VALUES ($1, $2, 'owner')
+			)
+			INSERT INTO staff (master_id, user_id, display_name) VALUES ($1, $2, $3)`,
+			id, middleware.UserID(r), req.DisplayName); err != nil {
 			httpx.Internal(w, r, err)
 			return
 		}
+	} else if _, err := tx.Exec(ctx, `UPDATE staff SET display_name = $2 WHERE master_id = $1 AND user_id = $3`,
+		id, req.DisplayName, middleware.UserID(r)); err != nil {
+		httpx.Internal(w, r, err)
+		return
 	}
 	if err := tx.Commit(ctx); err != nil {
 		httpx.Internal(w, r, err)

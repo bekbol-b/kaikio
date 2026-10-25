@@ -107,10 +107,19 @@ func (q *Queries) GetBooking(ctx context.Context, id int64) (GetBookingRow, erro
 }
 
 const insertBooking = `-- name: InsertBooking :one
-INSERT INTO bookings (master_id, service_id, service_name, price, duration_min, client_name, client_phone,
-                      client_note, client_locale, starts_at, ends_at, cancel_token, source, telegram_chat_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7,
-        $8, $9, $10, $11, $12, $13, $14)
+WITH client AS (
+    INSERT INTO clients (master_id, phone, name) VALUES ($1, $7, $6)
+    ON CONFLICT (master_id, phone) DO UPDATE SET name = EXCLUDED.name
+    RETURNING id
+)
+INSERT INTO bookings (master_id, staff_id, client_id, service_id, service_name, price, duration_min,
+                      client_name, client_phone, client_note, client_locale, starts_at, ends_at,
+                      cancel_token, source, telegram_chat_id)
+SELECT $1, (SELECT s.id FROM staff s WHERE s.master_id = $1 ORDER BY s.id LIMIT 1),
+       client.id, $2, $3, $4, $5,
+       $6, $7, $8, $9, $10, $11,
+       $12, $13, $14
+  FROM client
 RETURNING id
 `
 
@@ -132,7 +141,9 @@ type InsertBookingParams struct {
 }
 
 // The name, price and length are copied, so the booking keeps them
-// when the master edits the service later.
+// when the master edits the service later. The client row is made or gets
+// the latest name; the work goes to the master as their one staff row
+// (ADR 0013, until a salon can pick someone).
 func (q *Queries) InsertBooking(ctx context.Context, arg InsertBookingParams) (int64, error) {
 	row := q.db.QueryRow(ctx, insertBooking,
 		arg.MasterID,

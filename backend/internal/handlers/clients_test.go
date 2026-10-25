@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"net/http"
 	"net/url"
 	"testing"
@@ -9,7 +10,8 @@ import (
 
 // Integration test of manual bookings and the client base; see testServer.
 func TestManualBookingAndClients(t *testing.T) {
-	srv := testServer(t)
+	env := newTestEnv(t)
+	srv := env.srv
 	m := &client{t: t, base: srv.URL}
 
 	var auth struct {
@@ -58,4 +60,27 @@ func TestManualBookingAndClients(t *testing.T) {
 	m.do("GET", "/api/master/clients/"+url.PathEscape("+996700000000"), nil, http.StatusNotFound, nil)
 	m.do("GET", "/api/master/clients/%20", nil, http.StatusNotFound, nil)
 	m.do("PUT", "/api/master/clients/%20/note", map[string]string{"note": "x"}, http.StatusNotFound, nil)
+
+	// The new tables of ADR 0013 get the same: the master is the owner and
+	// the one person on staff, and the client row has the latest name and
+	// the note.
+	book["starts_at"] = day + "T16:00"
+	book["client_name"] = "Бермет Касымова"
+	m.do("POST", "/api/master/bookings", book, http.StatusCreated, nil)
+	m.do("PUT", "/api/master", map[string]string{"slug": "aiza-nails", "display_name": "Aiza K."}, http.StatusOK, nil)
+	var owners, staff, wrong int
+	var name, note string
+	err := env.pool.QueryRow(context.Background(), `SELECT
+		(SELECT count(*) FROM business_members WHERE role = 'owner'),
+		(SELECT count(*) FROM staff WHERE display_name = 'Aiza K.' AND user_id IS NOT NULL),
+		(SELECT count(*) FROM bookings b JOIN staff s ON s.id = b.staff_id JOIN clients c ON c.id = b.client_id
+		  WHERE c.phone <> b.client_phone OR s.master_id <> b.master_id),
+		(SELECT name FROM clients WHERE phone = '+996555123456'),
+		(SELECT note FROM clients WHERE phone = '+996555123456')`).Scan(&owners, &staff, &wrong, &name, &note)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if owners != 1 || staff != 1 || wrong != 0 || name != "Бермет Касымова" || note != "likes short nails" {
+		t.Errorf("owners %d, staff %d, wrong bookings %d, client %q with note %q", owners, staff, wrong, name, note)
+	}
 }

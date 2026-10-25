@@ -238,8 +238,14 @@ func (h *MasterHandler) PutClientNote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	note := strings.TrimSpace(req.Note)
-	if _, err := h.DB.Exec(ctx, `INSERT INTO client_notes (master_id, client_phone, note) VALUES ($1, $2, $3)
-		ON CONFLICT (master_id, client_phone) DO UPDATE SET note = EXCLUDED.note, updated_at = now()`,
+	// clients.note is the new home of the note (ADR 0013); client_notes is
+	// still what the lists read until they move over.
+	if _, err := h.DB.Exec(ctx, `
+		WITH old AS (
+			INSERT INTO client_notes (master_id, client_phone, note) VALUES ($1, $2, $3)
+			ON CONFLICT (master_id, client_phone) DO UPDATE SET note = EXCLUDED.note
+		)
+		UPDATE clients SET note = $3 WHERE master_id = $1 AND phone = $2`,
 		m.ID, phone, note); err != nil {
 		httpx.Internal(w, r, err)
 		return
