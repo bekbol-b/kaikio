@@ -182,7 +182,7 @@ docs/kaikio/
 
 | ID | Пункт | Категория | Точка входа | Статус | Описание |
 |---|---|---|---|---|---|
-| INF-01 | Миграции и их запуск | Данные | `db.RunMigrations` в `main.go` | не начато | [03-data/schema.md](03-data/schema.md), раздел «Миграции» |
+| INF-01 | Миграции и их запуск | Данные | `db.RunMigrations` в `main.go` | описано в документе | [03-data/schema.md](03-data/schema.md), раздел «Миграции» |
 | INF-02 | Проверка живости | API | `GET /health` | не начато | [08-operations.md](08-operations.md), раздел «Проверка живости» |
 | INF-03 | Журнал запросов и перехват паники | Middleware | `middleware.Log` | не начато | [08-operations.md](08-operations.md), раздел «Журналы» |
 | INF-04 | Ограничение частоты запросов | Middleware | `internal/ratelimit` | не начато | [09-security-reliability.md](09-security-reliability.md), раздел «Ограничение частоты» |
@@ -191,7 +191,7 @@ docs/kaikio/
 | INF-07 | Развёртывание: compose, nginx, Cloudflare Tunnel | Инфраструктура | `docker-compose.yml`, `docker-compose.staging.yml`, `frontend/nginx.conf` | не начато | [08-operations.md](08-operations.md), раздел «Развёртывание» |
 | INF-08 | CI | Инфраструктура | `.github/workflows/ci.yml` | не начато | [10-testing.md](10-testing.md), раздел «CI» |
 | INF-09 | Остановка сервера | Фон | `main.go`, `srv.Shutdown`, `notify.Wait` | не начато | [08-operations.md](08-operations.md), раздел «Запуск и остановка» |
-| INF-10 | Таблицы бизнеса: участники, сотрудники, клиенты (этап expand) | Данные | миграция `0017` | не начато | [03-data/decisions.md](03-data/decisions.md), раздел «Бизнес, сотрудники, клиенты» |
+| INF-10 | Таблицы бизнеса: участники, сотрудники, клиенты (этап expand) | Данные | миграция `0017` | описано в документе | [03-data/decisions.md](03-data/decisions.md), решения 9 и 10 |
 
 ### Найденные пробелы
 
@@ -213,4 +213,4 @@ docs/kaikio/
 4. `01-overview.md`, `06-scaling.md`, `08-operations.md`, `09-security-reliability.md`, `10-testing.md`.
 5. Сверка инвентаря и `07-gaps.md`.
 
-Следующий раздел: `02-architecture.md`.
+Следующий раздел: карточки `04-features/`.
