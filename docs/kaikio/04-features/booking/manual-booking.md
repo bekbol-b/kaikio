@@ -13,7 +13,7 @@
 ## 3. Точки входа
 
 - API: `POST /api/master/bookings`, тело `{"service_id", "starts_at", "client_name", "client_phone", "client_note"}`. `starts_at` в RFC 3339 или `YYYY-MM-DDTHH:MM` в поясе мастера.
-- UI: лист `NewBookingSheet` (`pages/cabinet/NewBookingSheet.tsx`). Лист один на кабинет (`CabinetLayout.tsx`, хук `useNewBooking`). Открывается кнопкой в `CabinetLayout` (с датой), из недели (`WeekView`, дата и время), из свободного окна на «Сегодня» (`TodayPage`) и из карточки клиента (`ClientPage`: имя, телефон, последняя услуга). Предзаполнение — `NewBookingPrefill`.
+- UI: лист `NewBookingSheet` (`pages/cabinet/NewBookingSheet.tsx`). Лист один на кабинет (`CabinetLayout.tsx`, хук `useNewBooking`). Открывается кнопкой «+» (`CabinetTools` в `CabinetLayout.tsx`, с датой), из недели (`WeekView`, дата и время), из свободного окна на «Сегодня» (`TodayPage`) и из карточки клиента (`ClientPage`: имя, телефон, последняя услуга). Предзаполнение — `NewBookingPrefill`.
 
 ## 4. Сценарий выполнения
 

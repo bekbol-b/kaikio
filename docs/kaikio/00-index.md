@@ -163,10 +163,10 @@ docs/kaikio/
 
 | ID | Функция | Категория | Точка входа | Статус | Описание |
 |---|---|---|---|---|---|
-| CAB-01 | Каркас кабинета: вход, навигация, онбординг, счётчик непрочитанных | UI | `CabinetLayout` | не начато | [cabinet/layout.md](04-features/cabinet/layout.md) |
-| CAB-02 | Экран «Сегодня» | UI | `/`, `TodayPage` | не начато | [cabinet/today.md](04-features/cabinet/today.md) |
-| CAB-03 | Календарь и карточка записи | UI | `/calendar`, `CalendarPage`, `WeekView`, `BookingSheet` | не начато | [cabinet/calendar.md](04-features/cabinet/calendar.md) |
-| CAB-04 | Ссылка, QR-код и шаги настройки | UI | `/share`, `SharePage`, `qr.ts`, `SetupCard` | не начато | [cabinet/share-and-setup.md](04-features/cabinet/share-and-setup.md) |
+| CAB-01 | Каркас кабинета: вход, навигация, онбординг, счётчик непрочитанных | UI | `CabinetLayout` | готово | [cabinet/layout.md](04-features/cabinet/layout.md) |
+| CAB-02 | Экран «Сегодня» | UI | `/`, `TodayPage` | готово | [cabinet/today.md](04-features/cabinet/today.md) |
+| CAB-03 | Календарь и карточка записи | UI | `/calendar`, `CalendarPage`, `WeekView`, `BookingSheet` | готово | [cabinet/calendar.md](04-features/cabinet/calendar.md) |
+| CAB-04 | Ссылка, QR-код и шаги настройки | UI | `/share`, `SharePage`, `qr.ts`, `SetupCard` | готово | [cabinet/share-and-setup.md](04-features/cabinet/share-and-setup.md) |
 
 ### Платформа
 
