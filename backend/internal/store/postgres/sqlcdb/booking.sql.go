@@ -10,25 +10,40 @@ import (
 	"time"
 )
 
+const acceptBookingMove = `-- name: AcceptBookingMove :exec
+UPDATE bookings SET moved_from = NULL WHERE id = $1
+`
+
+func (q *Queries) AcceptBookingMove(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, acceptBookingMove, id)
+	return err
+}
+
 const addBookingEvent = `-- name: AddBookingEvent :exec
-INSERT INTO booking_events (booking_id, actor, from_status, to_status, message)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO booking_events (booking_id, kind, actor, from_status, to_status, from_starts_at, to_starts_at, message)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 `
 
 type AddBookingEventParams struct {
-	BookingID  int64
-	Actor      string
-	FromStatus string
-	ToStatus   string
-	Message    string
+	BookingID    int64
+	Kind         string
+	Actor        string
+	FromStatus   string
+	ToStatus     string
+	FromStartsAt *time.Time
+	ToStartsAt   *time.Time
+	Message      string
 }
 
 func (q *Queries) AddBookingEvent(ctx context.Context, arg AddBookingEventParams) error {
 	_, err := q.db.Exec(ctx, addBookingEvent,
 		arg.BookingID,
+		arg.Kind,
 		arg.Actor,
 		arg.FromStatus,
 		arg.ToStatus,
+		arg.FromStartsAt,
+		arg.ToStartsAt,
 		arg.Message,
 	)
 	return err
@@ -91,27 +106,86 @@ func (q *Queries) GetBooking(ctx context.Context, id int64) (GetBookingRow, erro
 	return i, err
 }
 
+const insertBooking = `-- name: InsertBooking :one
+INSERT INTO bookings (master_id, service_id, service_name, price, duration_min, client_name, client_phone,
+                      client_note, client_locale, starts_at, ends_at, cancel_token, source, telegram_chat_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7,
+        $8, $9, $10, $11, $12, $13, $14)
+RETURNING id
+`
+
+type InsertBookingParams struct {
+	MasterID       int64
+	ServiceID      *int64
+	ServiceName    string
+	Price          int32
+	DurationMin    int32
+	ClientName     string
+	ClientPhone    string
+	ClientNote     string
+	ClientLocale   string
+	StartsAt       time.Time
+	EndsAt         time.Time
+	CancelToken    string
+	Source         string
+	TelegramChatID *int64
+}
+
+// The name, price and length are copied, so the booking keeps them
+// when the master edits the service later.
+func (q *Queries) InsertBooking(ctx context.Context, arg InsertBookingParams) (int64, error) {
+	row := q.db.QueryRow(ctx, insertBooking,
+		arg.MasterID,
+		arg.ServiceID,
+		arg.ServiceName,
+		arg.Price,
+		arg.DurationMin,
+		arg.ClientName,
+		arg.ClientPhone,
+		arg.ClientNote,
+		arg.ClientLocale,
+		arg.StartsAt,
+		arg.EndsAt,
+		arg.CancelToken,
+		arg.Source,
+		arg.TelegramChatID,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const lockBookingByToken = `-- name: LockBookingByToken :one
-SELECT id, status, starts_at FROM bookings
+SELECT id, master_id, status, starts_at, duration_min, moved_from FROM bookings
  WHERE cancel_token = $1
    FOR UPDATE
 `
 
 type LockBookingByTokenRow struct {
-	ID       int64
-	Status   string
-	StartsAt time.Time
+	ID          int64
+	MasterID    int64
+	Status      string
+	StartsAt    time.Time
+	DurationMin int32
+	MovedFrom   *time.Time
 }
 
 func (q *Queries) LockBookingByToken(ctx context.Context, token string) (LockBookingByTokenRow, error) {
 	row := q.db.QueryRow(ctx, lockBookingByToken, token)
 	var i LockBookingByTokenRow
-	err := row.Scan(&i.ID, &i.Status, &i.StartsAt)
+	err := row.Scan(
+		&i.ID,
+		&i.MasterID,
+		&i.Status,
+		&i.StartsAt,
+		&i.DurationMin,
+		&i.MovedFrom,
+	)
 	return i, err
 }
 
 const lockBookingForMaster = `-- name: LockBookingForMaster :one
-SELECT id, status, starts_at FROM bookings
+SELECT id, master_id, status, starts_at, duration_min, moved_from FROM bookings
  WHERE id = $1 AND master_id = $2
    FOR UPDATE
 `
@@ -122,18 +196,79 @@ type LockBookingForMasterParams struct {
 }
 
 type LockBookingForMasterRow struct {
-	ID       int64
-	Status   string
-	StartsAt time.Time
+	ID          int64
+	MasterID    int64
+	Status      string
+	StartsAt    time.Time
+	DurationMin int32
+	MovedFrom   *time.Time
 }
 
-// The booking row, locked until the transaction ends so two status changes
-// can't interleave.
+// The booking row, locked until the transaction ends so two changes can't
+// interleave.
 func (q *Queries) LockBookingForMaster(ctx context.Context, arg LockBookingForMasterParams) (LockBookingForMasterRow, error) {
 	row := q.db.QueryRow(ctx, lockBookingForMaster, arg.ID, arg.MasterID)
 	var i LockBookingForMasterRow
-	err := row.Scan(&i.ID, &i.Status, &i.StartsAt)
+	err := row.Scan(
+		&i.ID,
+		&i.MasterID,
+		&i.Status,
+		&i.StartsAt,
+		&i.DurationMin,
+		&i.MovedFrom,
+	)
 	return i, err
+}
+
+const moveBookingByMaster = `-- name: MoveBookingByMaster :exec
+UPDATE bookings
+   SET moved_from = NULLIF(COALESCE(moved_from, starts_at), $1::timestamptz),
+       starts_at = $1,
+       ends_at = $2,
+       master_message = $3,
+       updated_at = now(), reminded_24h_at = NULL, reminded_2h_at = NULL
+ WHERE id = $4
+`
+
+type MoveBookingByMasterParams struct {
+	StartsAt      time.Time
+	EndsAt        time.Time
+	MasterMessage string
+	ID            int64
+}
+
+// moved_from keeps the time the client chose across repeated moves, and is
+// cleared when the booking goes back to that time. Reminders are sent again
+// for the new time.
+func (q *Queries) MoveBookingByMaster(ctx context.Context, arg MoveBookingByMasterParams) error {
+	_, err := q.db.Exec(ctx, moveBookingByMaster,
+		arg.StartsAt,
+		arg.EndsAt,
+		arg.MasterMessage,
+		arg.ID,
+	)
+	return err
+}
+
+const rescheduleBookingByClient = `-- name: RescheduleBookingByClient :exec
+UPDATE bookings
+   SET starts_at = $1,
+       ends_at = $2,
+       status = 'confirmed', moved_from = NULL, master_message = '',
+       updated_at = now(), reminded_24h_at = NULL, reminded_2h_at = NULL
+ WHERE id = $3
+`
+
+type RescheduleBookingByClientParams struct {
+	StartsAt time.Time
+	EndsAt   time.Time
+	ID       int64
+}
+
+// A new time picked by the client answers any move or cancellation by the master.
+func (q *Queries) RescheduleBookingByClient(ctx context.Context, arg RescheduleBookingByClientParams) error {
+	_, err := q.db.Exec(ctx, rescheduleBookingByClient, arg.StartsAt, arg.EndsAt, arg.ID)
+	return err
 }
 
 const setBookingStatus = `-- name: SetBookingStatus :exec

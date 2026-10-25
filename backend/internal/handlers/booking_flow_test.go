@@ -99,7 +99,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	notify := &Notifier{DB: pool, Bot: bot, BotName: "kaikio_test_bot", PublicURL: "https://kaikio.com", AppURL: "https://app.kaikio.com"}
 	master.Notify = notify
 	public.Notify = notify
-	bookings := &booking.Service{Repo: postgres.NewBookingRepo(pool)}
+	bookings := &booking.Service{Repo: postgres.NewBookingRepo(pool), Slots: Slots{DB: pool}}
 	master.Bookings, public.Bookings = bookings, bookings
 	shell := appShell(t)
 	page := NewPageHandler(pool, func(context.Context) (string, error) { return shell, nil }, "https://kaikio.com")

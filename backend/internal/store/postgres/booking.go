@@ -5,6 +5,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -40,7 +41,7 @@ func (r *BookingRepo) LockForMaster(ctx context.Context, masterID, id int64) (bo
 	if err != nil {
 		return booking.State{}, bookingErr(err)
 	}
-	return booking.State{ID: row.ID, Status: booking.Status(row.Status), StartsAt: row.StartsAt}, nil
+	return state(sqlcdb.LockBookingByTokenRow(row)), nil
 }
 
 func (r *BookingRepo) LockByToken(ctx context.Context, token string) (booking.State, error) {
@@ -48,17 +49,59 @@ func (r *BookingRepo) LockByToken(ctx context.Context, token string) (booking.St
 	if err != nil {
 		return booking.State{}, bookingErr(err)
 	}
-	return booking.State{ID: row.ID, Status: booking.Status(row.Status), StartsAt: row.StartsAt}, nil
+	return state(row), nil
+}
+
+func state(row sqlcdb.LockBookingByTokenRow) booking.State {
+	return booking.State{ID: row.ID, MasterID: row.MasterID, Status: booking.Status(row.Status), StartsAt: row.StartsAt,
+		DurationMin: int(row.DurationMin), MovedFrom: row.MovedFrom}
+}
+
+func (r *BookingRepo) Insert(ctx context.Context, b booking.New) (int64, error) {
+	id, err := r.q.InsertBooking(ctx, sqlcdb.InsertBookingParams{
+		MasterID: b.MasterID, ServiceID: &b.ServiceID, ServiceName: b.ServiceName, Price: int32(b.Price),
+		DurationMin: int32(b.DurationMin), ClientName: b.ClientName, ClientPhone: b.ClientPhone,
+		ClientNote: b.ClientNote, ClientLocale: b.ClientLocale, StartsAt: b.StartsAt,
+		EndsAt: b.StartsAt.Add(time.Duration(b.DurationMin) * time.Minute), CancelToken: b.Token,
+		Source: b.Source, TelegramChatID: b.TelegramChatID,
+	})
+	return id, bookingErr(err)
 }
 
 func (r *BookingRepo) SetStatus(ctx context.Context, id int64, to booking.Status, message string) error {
 	return bookingErr(r.q.SetBookingStatus(ctx, sqlcdb.SetBookingStatusParams{ID: id, Status: string(to), MasterMessage: message}))
 }
 
+func (r *BookingRepo) MoveByMaster(ctx context.Context, id int64, startsAt, endsAt time.Time, message string) error {
+	return bookingErr(r.q.MoveBookingByMaster(ctx, sqlcdb.MoveBookingByMasterParams{
+		ID: id, StartsAt: startsAt, EndsAt: endsAt, MasterMessage: message,
+	}))
+}
+
+func (r *BookingRepo) RescheduleByClient(ctx context.Context, id int64, startsAt, endsAt time.Time) error {
+	return bookingErr(r.q.RescheduleBookingByClient(ctx, sqlcdb.RescheduleBookingByClientParams{
+		ID: id, StartsAt: startsAt, EndsAt: endsAt,
+	}))
+}
+
+func (r *BookingRepo) AcceptMove(ctx context.Context, id int64) error {
+	return r.q.AcceptBookingMove(ctx, id)
+}
+
 func (r *BookingRepo) AddEvent(ctx context.Context, e booking.Event) error {
 	return r.q.AddBookingEvent(ctx, sqlcdb.AddBookingEventParams{
-		BookingID: e.BookingID, Actor: string(e.Actor), FromStatus: string(e.From), ToStatus: string(e.To), Message: e.Message,
+		BookingID: e.BookingID, Kind: string(e.Kind), Actor: string(e.Actor),
+		FromStatus: string(e.From), ToStatus: string(e.To),
+		FromStartsAt: nullTime(e.FromStartsAt), ToStartsAt: nullTime(e.ToStartsAt), Message: e.Message,
 	})
+}
+
+// nullTime is NULL for the zero time.
+func nullTime(t time.Time) *time.Time {
+	if t.IsZero() {
+		return nil
+	}
+	return &t
 }
 
 func (r *BookingRepo) Get(ctx context.Context, id int64) (*models.Booking, error) {

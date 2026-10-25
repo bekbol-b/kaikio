@@ -1,14 +1,23 @@
 -- name: LockBookingForMaster :one
--- The booking row, locked until the transaction ends so two status changes
--- can't interleave.
-SELECT id, status, starts_at FROM bookings
+-- The booking row, locked until the transaction ends so two changes can't
+-- interleave.
+SELECT id, master_id, status, starts_at, duration_min, moved_from FROM bookings
  WHERE id = @id AND master_id = @master_id
    FOR UPDATE;
 
 -- name: LockBookingByToken :one
-SELECT id, status, starts_at FROM bookings
+SELECT id, master_id, status, starts_at, duration_min, moved_from FROM bookings
  WHERE cancel_token = @token
    FOR UPDATE;
+
+-- name: InsertBooking :one
+-- The name, price and length are copied, so the booking keeps them
+-- when the master edits the service later.
+INSERT INTO bookings (master_id, service_id, service_name, price, duration_min, client_name, client_phone,
+                      client_note, client_locale, starts_at, ends_at, cancel_token, source, telegram_chat_id)
+VALUES (@master_id, @service_id, @service_name, @price, @duration_min, @client_name, @client_phone,
+        @client_note, @client_locale, @starts_at, @ends_at, @cancel_token, @source, @telegram_chat_id)
+RETURNING id;
 
 -- name: SetBookingStatus :exec
 -- master_message is what the master wrote to the client; it changes only
@@ -19,9 +28,33 @@ UPDATE bookings
        updated_at = now()
  WHERE id = @id;
 
+-- name: MoveBookingByMaster :exec
+-- moved_from keeps the time the client chose across repeated moves, and is
+-- cleared when the booking goes back to that time. Reminders are sent again
+-- for the new time.
+UPDATE bookings
+   SET moved_from = NULLIF(COALESCE(moved_from, starts_at), @starts_at::timestamptz),
+       starts_at = @starts_at,
+       ends_at = @ends_at,
+       master_message = @master_message,
+       updated_at = now(), reminded_24h_at = NULL, reminded_2h_at = NULL
+ WHERE id = @id;
+
+-- name: RescheduleBookingByClient :exec
+-- A new time picked by the client answers any move or cancellation by the master.
+UPDATE bookings
+   SET starts_at = @starts_at,
+       ends_at = @ends_at,
+       status = 'confirmed', moved_from = NULL, master_message = '',
+       updated_at = now(), reminded_24h_at = NULL, reminded_2h_at = NULL
+ WHERE id = @id;
+
+-- name: AcceptBookingMove :exec
+UPDATE bookings SET moved_from = NULL WHERE id = @id;
+
 -- name: AddBookingEvent :exec
-INSERT INTO booking_events (booking_id, actor, from_status, to_status, message)
-VALUES (@booking_id, @actor, @from_status, @to_status, @message);
+INSERT INTO booking_events (booking_id, kind, actor, from_status, to_status, from_starts_at, to_starts_at, message)
+VALUES (@booking_id, @kind, @actor, @from_status, @to_status, @from_starts_at, @to_starts_at, @message);
 
 -- name: GetBooking :one
 -- Everything the cabinet and the client's page show about a booking.

@@ -23,6 +23,7 @@ func TestCanChange(t *testing.T) {
 		{ByMaster, Completed, Confirmed}:       {false, true},
 		{ByMaster, NoShow, Confirmed}:          {false, true},
 		{ByClient, Confirmed, CancelledClient}: {true, false},
+		{ByClient, CancelledMaster, Confirmed}: {true, true},
 	}
 	for _, by := range []Actor{ByMaster, ByClient} {
 		for _, from := range all {
@@ -46,5 +47,34 @@ func TestCanChange(t *testing.T) {
 	}
 	if err := CanChange(ByMaster, Confirmed, Completed, start, start); err != nil {
 		t.Errorf("completed at the very start: %v", err)
+	}
+}
+
+func TestCanMove(t *testing.T) {
+	start := time.Date(2026, 10, 26, 12, 0, 0, 0, time.UTC)
+	before, after := start.Add(-time.Hour), start.Add(time.Hour)
+	for _, tc := range []struct {
+		by      Actor
+		status  Status
+		now     time.Time
+		allowed bool
+	}{
+		{ByMaster, Confirmed, before, true},
+		{ByMaster, Confirmed, after, true},
+		{ByMaster, CancelledMaster, before, false},
+		{ByMaster, CancelledClient, before, false},
+		{ByMaster, Completed, after, false},
+		{ByClient, Confirmed, before, true},
+		{ByClient, Confirmed, after, false},
+		{ByClient, CancelledMaster, before, true},
+		{ByClient, CancelledMaster, after, true},
+		{ByClient, CancelledClient, before, false},
+		{ByClient, Completed, after, false},
+		{ByClient, NoShow, after, false},
+	} {
+		err := CanMove(tc.by, tc.status, start, tc.now)
+		if got := err == nil; got != tc.allowed {
+			t.Errorf("%s moves %s, before start=%v: allowed=%v, want %v", tc.by, tc.status, tc.now.Before(start), got, tc.allowed)
+		}
 	}
 }

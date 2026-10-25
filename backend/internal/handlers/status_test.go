@@ -88,7 +88,7 @@ func TestBookingStatus(t *testing.T) {
 
 	// Every change is in the history, once.
 	rows, err := env.pool.Query(context.Background(), `SELECT booking_id, actor, from_status, to_status
-		FROM booking_events ORDER BY id`)
+		FROM booking_events WHERE kind = 'status' ORDER BY id`)
 	if err != nil {
 		t.Fatal(err)
 	}
