@@ -94,7 +94,7 @@ type authResponse struct {
 func (h *AuthHandler) respondWithToken(w http.ResponseWriter, r *http.Request, status int, user models.User) {
 	token, err := auth.GenerateToken(h.JWTSecret, user.ID, user.Email, user.TokenVersion)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	httpx.JSON(w, status, authResponse{Token: token, User: user})
@@ -126,7 +126,7 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 
 	hash, err := auth.HashPassword(req.Password)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 
@@ -142,7 +142,7 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 			httpx.Error(w, r, http.StatusConflict, "email_taken")
 			return
 		}
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 
@@ -190,7 +190,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 			httpx.Error(w, r, http.StatusUnauthorized, "invalid_credentials")
 			return
 		}
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 
@@ -232,7 +232,7 @@ func (h *AuthHandler) currentUser(w http.ResponseWriter, r *http.Request, passwo
 		`SELECT id, email, password_hash, locale, token_version, created_at FROM users WHERE id = $1`, userID,
 	).Scan(&user.ID, &user.Email, &user.PasswordHash, &user.Locale, &user.TokenVersion, &user.CreatedAt)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return user, false
 	}
 	if !auth.CheckPassword(user.PasswordHash, password) {
@@ -264,7 +264,7 @@ func (h *AuthHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.setPassword(r.Context(), &user, req.NewPassword, ""); err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	h.respondWithToken(w, r, http.StatusOK, user)
@@ -349,7 +349,7 @@ func (h *AuthHandler) ChangeEmail(w http.ResponseWriter, r *http.Request) {
 	if err := h.DB.QueryRow(r.Context(),
 		`SELECT EXISTS (SELECT 1 FROM users WHERE email = $1)`, req.Email,
 	).Scan(&taken); err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	if taken {
@@ -361,7 +361,7 @@ func (h *AuthHandler) ChangeEmail(w http.ResponseWriter, r *http.Request) {
 	if _, err := h.DB.Exec(r.Context(),
 		`UPDATE email_changes SET used_at = now() WHERE user_id = $1 AND used_at IS NULL`, user.ID,
 	); err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	token, hash := auth.NewResetToken()
@@ -369,7 +369,7 @@ func (h *AuthHandler) ChangeEmail(w http.ResponseWriter, r *http.Request) {
 		`INSERT INTO email_changes (user_id, new_email, token_hash, expires_at) VALUES ($1, $2, $3, $4)`,
 		user.ID, req.Email, hash, time.Now().Add(emailLinkTTL),
 	); err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	h.sendLater(mail.ConfirmEmail(i18n.FromRequest(r), req.Email, h.AppURL+"/confirm-email?token="+token))
@@ -396,7 +396,7 @@ func (h *AuthHandler) ConfirmEmail(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	tx, err := h.DB.Begin(ctx)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	defer tx.Rollback(ctx)
@@ -414,7 +414,7 @@ func (h *AuthHandler) ConfirmEmail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	err = tx.QueryRow(ctx,
@@ -427,24 +427,24 @@ func (h *AuthHandler) ConfirmEmail(w http.ResponseWriter, r *http.Request) {
 			httpx.Error(w, r, http.StatusConflict, "email_taken")
 			return
 		}
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	// Links sent before the change, to either address, die with it.
 	if _, err := tx.Exec(ctx,
 		`UPDATE password_resets SET used_at = now() WHERE user_id = $1 AND used_at IS NULL`, user.ID,
 	); err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	if _, err := tx.Exec(ctx,
 		`UPDATE email_changes SET used_at = now() WHERE user_id = $1 AND used_at IS NULL`, user.ID,
 	); err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	if err := tx.Commit(ctx); err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 
@@ -483,7 +483,7 @@ func (h *AuthHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 
@@ -492,7 +492,7 @@ func (h *AuthHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 		`INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES ($1, $2, $3)`,
 		userID, hash, time.Now().Add(resetLinkTTL),
 	); err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 
@@ -535,7 +535,7 @@ func (h *AuthHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 
@@ -549,7 +549,7 @@ func (h *AuthHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	h.respondWithToken(w, r, http.StatusOK, user)

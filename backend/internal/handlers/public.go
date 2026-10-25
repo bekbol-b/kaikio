@@ -54,7 +54,7 @@ func (h *PublicHandler) master(w http.ResponseWriter, r *http.Request) *models.M
 		return nil
 	}
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return nil
 	}
 	return m
@@ -68,7 +68,7 @@ func (h *PublicHandler) service(w http.ResponseWriter, r *http.Request, m *model
 		return nil
 	}
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return nil
 	}
 	return s
@@ -81,17 +81,17 @@ func (h *PublicHandler) GetMaster(w http.ResponseWriter, r *http.Request) {
 	}
 	services, err := listServices(r.Context(), h.DB, m.ID, true)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	photos, err := listPhotos(r.Context(), h.DB, m.ID)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	rating, err := ratingSummary(r.Context(), h.DB, m.ID)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	if rating.Count < minReviewsForAverage {
@@ -99,7 +99,7 @@ func (h *PublicHandler) GetMaster(w http.ResponseWriter, r *http.Request) {
 	}
 	reviews, _, err := listReviews(r.Context(), h.DB, m.ID, 0, 3, true)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	httpx.JSON(w, http.StatusOK, publicMaster{
@@ -160,12 +160,12 @@ func (h *PublicHandler) GetSlots(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	hours, err := loadHours(ctx, h.DB, m.ID)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	busy, err := loadBusy(ctx, h.DB, m.ID, start, end, 0)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	in := slotsInput(m, hours, busy, s.DurationMin, now)
@@ -255,7 +255,7 @@ func (h *PublicHandler) CreateBooking(w http.ResponseWriter, r *http.Request) {
 
 	free, err := h.slotFree(ctx, m, s.DurationMin, startsAt, now, 0)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	if !free {
@@ -278,7 +278,7 @@ func (h *PublicHandler) CreateBooking(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	h.Notify.Notify(b.ID, evCreated, time.Time{})
@@ -306,7 +306,7 @@ func (h *PublicHandler) bookingByToken(w http.ResponseWriter, r *http.Request) (
 		return nil, false
 	}
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return nil, false
 	}
 	resp.CancelToken = token
@@ -325,7 +325,7 @@ func (h *PublicHandler) writeBooking(w http.ResponseWriter, r *http.Request, sta
 		return
 	}
 	if err := h.clientReview(r.Context(), b); err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	httpx.JSON(w, status, b)
@@ -343,7 +343,7 @@ func (h *PublicHandler) CancelBooking(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	h.Notify.Notify(id, evClientCancel, time.Time{})
@@ -372,7 +372,7 @@ func (h *PublicHandler) AcceptBooking(w http.ResponseWriter, r *http.Request) {
 	err := h.DB.QueryRow(r.Context(), `UPDATE bookings SET moved_from = NULL
 		WHERE cancel_token = $1 AND status = 'confirmed' AND moved_from IS NOT NULL RETURNING id`, r.PathValue("token")).Scan(&id)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	if err == nil {
@@ -404,7 +404,7 @@ func (h *PublicHandler) RescheduleBooking(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	upcoming := status == models.StatusConfirmed && startsAt.After(now)
@@ -414,12 +414,12 @@ func (h *PublicHandler) RescheduleBooking(w http.ResponseWriter, r *http.Request
 	}
 	m, err := scanMaster(h.DB.QueryRow(ctx, `SELECT `+masterCols+` FROM masters WHERE id = $1`, masterID))
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	free, err := h.slotFree(ctx, m, durationMin, req.StartsAt, now, id)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	if !free {
@@ -436,7 +436,7 @@ func (h *PublicHandler) RescheduleBooking(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	// The master moved or cancelled it, or it was completed, since we checked.
