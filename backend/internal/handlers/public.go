@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"kaikio/internal/booking"
 	"kaikio/internal/httpx"
 	"kaikio/internal/i18n"
 	"kaikio/internal/models"
@@ -20,9 +21,10 @@ import (
 
 // PublicHandler serves the client-facing booking page; no auth.
 type PublicHandler struct {
-	DB     *pgxpool.Pool
-	Photos storage.Store
-	Notify *Notifier
+	DB       *pgxpool.Pool
+	Photos   storage.Store
+	Notify   *Notifier
+	Bookings *booking.Service
 }
 
 func NewPublicHandler(db *pgxpool.Pool) *PublicHandler {
@@ -333,20 +335,21 @@ func (h *PublicHandler) writeBooking(w http.ResponseWriter, r *http.Request, sta
 
 // CancelBooking lets the client cancel a confirmed booking that hasn't started.
 func (h *PublicHandler) CancelBooking(w http.ResponseWriter, r *http.Request) {
-	var id int64
-	err := h.DB.QueryRow(r.Context(), `UPDATE bookings SET status = 'cancelled_client', updated_at = now()
-		WHERE cancel_token = $1 AND status = 'confirmed' AND starts_at > now() RETURNING id`, r.PathValue("token")).Scan(&id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		if _, ok := h.bookingByToken(w, r); ok {
-			httpx.Error(w, r, http.StatusConflict, "booking_not_cancellable")
-		}
+	id, changed, err := h.Bookings.CancelByClient(r.Context(), r.PathValue("token"))
+	switch {
+	case errors.Is(err, booking.ErrNotFound):
+		httpx.Error(w, r, http.StatusNotFound, "booking_not_found")
 		return
-	}
-	if err != nil {
+	case errors.Is(err, booking.ErrTransition):
+		httpx.Error(w, r, http.StatusConflict, "booking_not_cancellable")
+		return
+	case err != nil:
 		httpx.Internal(w, r, err)
 		return
 	}
-	h.Notify.Notify(id, evClientCancel, time.Time{})
+	if changed {
+		h.Notify.Notify(id, evClientCancel, time.Time{})
+	}
 	h.GetBooking(w, r)
 }
 

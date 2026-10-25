@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"kaikio/internal/booking"
 	"kaikio/internal/httpx"
 	"kaikio/internal/i18n"
 	"kaikio/internal/middleware"
@@ -21,9 +22,10 @@ import (
 // MasterHandler serves the master's own cabinet: profile, services,
 // schedule and bookings. Every route requires auth.
 type MasterHandler struct {
-	DB     *pgxpool.Pool
-	Photos storage.Store
-	Notify *Notifier
+	DB       *pgxpool.Pool
+	Photos   storage.Store
+	Notify   *Notifier
+	Bookings *booking.Service
 }
 
 func NewMasterHandler(db *pgxpool.Pool) *MasterHandler {
@@ -591,7 +593,8 @@ var masterStatuses = map[string]bool{
 	models.StatusNoShow:          true,
 }
 
-// UpdateBooking lets the master cancel a booking or mark how it went.
+// UpdateBooking lets the master cancel a booking or mark how it went; which
+// changes are allowed and when is decided in internal/booking.
 func (h *MasterHandler) UpdateBooking(w http.ResponseWriter, r *http.Request) {
 	m := h.current(w, r)
 	if m == nil {
@@ -615,18 +618,18 @@ func (h *MasterHandler) UpdateBooking(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, r, http.StatusBadRequest, "invalid_body")
 		return
 	}
-	b, err := scanBooking(h.DB.QueryRow(r.Context(), `UPDATE bookings SET status = $3, updated_at = now(),
-		master_message = CASE WHEN $3 = 'cancelled_master' THEN $4 ELSE master_message END
-		WHERE id = $1 AND master_id = $2 RETURNING `+bookingCols, id, m.ID, req.Status, req.Message))
+	b, from, err := h.Bookings.SetStatusByMaster(r.Context(), m.ID, id, booking.Status(req.Status), req.Message)
 	switch {
-	case errors.Is(err, pgx.ErrNoRows):
+	case errors.Is(err, booking.ErrNotFound):
 		httpx.Error(w, r, http.StatusNotFound, "booking_not_found")
-	case pgCode(err) == pgExclusionViolation:
+	case errors.Is(err, booking.ErrTransition):
+		httpx.Error(w, r, http.StatusConflict, "status_change_invalid")
+	case errors.Is(err, booking.ErrSlotTaken):
 		httpx.Error(w, r, http.StatusConflict, "slot_unavailable")
 	case err != nil:
 		httpx.Internal(w, r, err)
 	default:
-		if b.Status == models.StatusCancelledMaster {
+		if from != booking.CancelledMaster && b.Status == models.StatusCancelledMaster {
 			h.Notify.Notify(b.ID, evMasterCancel, time.Time{})
 		}
 		httpx.JSON(w, http.StatusOK, b)
