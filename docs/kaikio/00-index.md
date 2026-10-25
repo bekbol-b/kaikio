@@ -85,9 +85,9 @@ docs/kaikio/
 
 | ID | Функция | Категория | Точка входа | Статус | Описание |
 |---|---|---|---|---|---|
-| SCH-01 | Рабочие часы и шаблоны графика | API + UI | `GET /api/master/schedule`, `PUT /api/master/schedule/hours`; экран `/schedule` | не начато | [schedule/working-hours.md](04-features/schedule/working-hours.md) |
-| SCH-02 | Выходные и перерывы | API + UI | `POST /api/master/time-off`, `DELETE /api/master/time-off/{id}`; `DayOffSheet` | не начато | [schedule/time-off.md](04-features/schedule/time-off.md) |
-| SCH-03 | Расчёт свободных слотов | API + правила | `GET /api/public/masters/{slug}/slots`; `schedule.Slots`, `schedule.Fits` | не начато | [schedule/slots.md](04-features/schedule/slots.md) |
+| SCH-01 | Рабочие часы и шаблоны графика | API + UI | `GET /api/master/schedule`, `PUT /api/master/schedule/hours`; экран `/schedule` | готово | [schedule/working-hours.md](04-features/schedule/working-hours.md) |
+| SCH-02 | Выходные и перерывы | API + UI | `POST /api/master/time-off`, `DELETE /api/master/time-off/{id}`; `DayOffSheet` | готово | [schedule/time-off.md](04-features/schedule/time-off.md) |
+| SCH-03 | Расчёт свободных слотов | API + правила | `GET /api/public/masters/{slug}/slots`; `schedule.Slots`, `schedule.Fits` | готово | [schedule/slots.md](04-features/schedule/slots.md) |
 
 ### Записи
 
