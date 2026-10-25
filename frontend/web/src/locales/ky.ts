@@ -453,5 +453,14 @@ const ky: Strings = {
   },
   to_master_page: "Чебердин барагына",
   booking_not_found: "Жазылуу табылган жок",
+  // Cabinet on a computer
+  menu: "Кабинеттин бөлүмдөрү",
+  qr_short: "QR-код",
+  booking_short: "Жазылуу",
+  week_prev: "Өткөн жума",
+  week_this: "Ушул жума",
+  week_next: "Кийинки жума",
+  split_client: "Сол жактан кардарды тандаңыз",
+  split_chat: "Сол жактан кат алышууну тандаңыз",
 };
 export default ky;

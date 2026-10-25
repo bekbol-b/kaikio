@@ -2,18 +2,24 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, type Booking } from "../../api";
-import { Button, ErrorText, PageTitle, Spinner, cx, EmptyState } from "../../components/ui";
+import { Button, ErrorText, PageTitle, Spinner, cx, EmptyState, useDesktop } from "../../components/ui";
 import { addDays, dayOfMonth, fmtDayMonth, fmtMoney, fmtWeekdayDate, fmtWeekdayShort, ymd } from "../../time";
 import BookingSheet, { isCancelled } from "./BookingSheet";
 import { CabinetTools, useMaster } from "./CabinetLayout";
 import DayOffSheet from "./DayOffSheet";
 import { dayInfo, fmtHours, fmtSpan, type DayInfo } from "./days";
 import { BookingRow } from "./TodayPage";
+import WeekView from "./WeekView";
 
 const BACK = 30;
 const AHEAD = 60;
 
+/** A week by the hour on a computer, a strip of days and one day's list on a phone. */
 export default function CalendarPage() {
+  return useDesktop() ? <WeekView /> : <DayCalendar />;
+}
+
+function DayCalendar() {
   const { t } = useTranslation();
   const master = useMaster();
   const tz = master.timezone;

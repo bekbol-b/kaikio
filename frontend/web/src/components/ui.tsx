@@ -2,6 +2,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type RefObject,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
@@ -433,13 +434,29 @@ export function IconButton({
   );
 }
 
+// A computer-width screen (Tailwind's lg): the cabinet gets a side menu, a
+// week calendar and lists with the card beside them.
+const DESKTOP = "(min-width: 1024px)";
+
+const desktopMedia = () => (typeof window !== "undefined" ? window.matchMedia(DESKTOP) : null);
+
+function onDesktopChange(notify: () => void) {
+  const m = desktopMedia();
+  m?.addEventListener("change", notify);
+  return () => m?.removeEventListener("change", notify);
+}
+
+export function useDesktop(): boolean {
+  return useSyncExternalStore(onDesktopChange, () => desktopMedia()?.matches ?? false);
+}
+
 /** Large thin page title with an optional small line above it. */
 export function PageTitle({ over, children, right }: { over?: ReactNode; children: ReactNode; right?: ReactNode }) {
   return (
-    <div className="flex items-end justify-between gap-3 px-5 pt-5">
+    <div className="flex items-end justify-between gap-3 px-5 pt-5 lg:pt-7">
       <div className="flex min-w-0 flex-col gap-0.5">
-        {over && <span className="text-[13px] text-muted first-letter:uppercase">{over}</span>}
-        <h1 className="display text-[32px]">{children}</h1>
+        {over && <span className="text-[13px] text-muted first-letter:uppercase lg:text-sm">{over}</span>}
+        <h1 className="display text-[32px] lg:text-[40px]">{children}</h1>
       </div>
       {right}
     </div>
@@ -455,7 +472,6 @@ export function BottomBar({ children, className }: { children: ReactNode; classN
   );
 }
 
-/** A panel that slides up from the bottom, over the page. */
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -493,6 +509,8 @@ export function useModalFocus(ref: RefObject<HTMLElement | null>, open: boolean)
   }, [ref, open]);
 }
 
+/** A panel that slides up from the bottom over the page; on a computer it
+ *  stands on the right side of the screen instead. */
 export function Sheet({
   open,
   onClose,
@@ -520,12 +538,17 @@ export function Sheet({
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center" role="dialog" aria-modal="true" aria-label={title}>
+    <div
+      className="fixed inset-0 z-40 flex items-end justify-center lg:items-stretch lg:justify-end"
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+    >
       <button type="button" aria-label={t("close")} className="absolute inset-0 cursor-default bg-ink/30" onClick={onClose} />
       <div
         ref={panel}
         tabIndex={-1}
-        className="pb-safe relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-paper px-5 pt-5 outline-none"
+        className="pb-safe relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-paper px-5 pt-5 outline-none lg:max-h-none lg:max-w-[460px] lg:rounded-none lg:px-7 lg:pt-7 lg:pb-8"
       >
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="text-[22px] font-light tracking-tight">{title}</h2>
