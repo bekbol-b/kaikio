@@ -108,9 +108,9 @@ docs/kaikio/
 
 | ID | Функция | Категория | Точка входа | Статус | Описание |
 |---|---|---|---|---|---|
-| CLI-01 | Список клиентов и сегменты | API + UI | `GET /api/master/clients`; экран `/clients` | не начато | [clients/clients-list.md](04-features/clients/clients-list.md) |
-| CLI-02 | Карточка клиента | API + UI | `GET /api/master/clients/{phone}`; экран `/clients/:phone` | не начато | [clients/client-card.md](04-features/clients/client-card.md) |
-| CLI-03 | Заметка о клиенте | API + UI | `PUT /api/master/clients/{phone}/note` | не начато | [clients/client-note.md](04-features/clients/client-note.md) |
+| CLI-01 | Список клиентов и сегменты | API + UI | `GET /api/master/clients`; экран `/clients` | готово | [clients/clients-list.md](04-features/clients/clients-list.md) |
+| CLI-02 | Карточка клиента | API + UI | `GET /api/master/clients/{phone}`; экран `/clients/:phone` | готово | [clients/client-card.md](04-features/clients/client-card.md) |
+| CLI-03 | Заметка о клиенте | API + UI | `PUT /api/master/clients/{phone}/note` | готово | [clients/client-note.md](04-features/clients/client-note.md) |
 
 ### Отзывы
 
