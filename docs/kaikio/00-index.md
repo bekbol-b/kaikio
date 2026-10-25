@@ -139,11 +139,11 @@ docs/kaikio/
 
 | ID | Функция | Категория | Точка входа | Статус | Описание |
 |---|---|---|---|---|---|
-| TG-01 | Работа бота: опрос и команды | Фон + бот | `telegram.Poll` в `main.go`; `Notifier.HandleUpdate` | не начато | [telegram/bot.md](04-features/telegram/bot.md) |
-| TG-02 | Привязка Telegram мастера | API + бот + UI | `GET`, `POST /api/master/telegram/link`, `DELETE /api/master/telegram`; `/start m_<код>` | не начато | [telegram/master-link.md](04-features/telegram/master-link.md) |
-| TG-03 | Привязка записи клиента к Telegram | Бот + UI | `/start b_<токен>`; кнопка на `/b/:token` | не начато | [telegram/booking-link.md](04-features/telegram/booking-link.md) |
-| TG-04 | Уведомления о событиях записи и сообщениях | Фон | `Notifier.Notify`, `Notifier.NotifyMessage` | не начато | [telegram/event-notifications.md](04-features/telegram/event-notifications.md) |
-| TG-05 | Напоминания за 24 и 2 часа | Фон | `notify.Reminders` → `SendReminders` | не начато | [telegram/reminders.md](04-features/telegram/reminders.md) |
+| TG-01 | Работа бота: опрос и команды | Фон + бот | `telegram.Poll` в `main.go`; `Notifier.HandleUpdate` | готово | [telegram/bot.md](04-features/telegram/bot.md) |
+| TG-02 | Привязка Telegram мастера | API + бот + UI | `GET`, `POST /api/master/telegram/link`, `DELETE /api/master/telegram`; `/start m_<код>` | готово | [telegram/master-link.md](04-features/telegram/master-link.md) |
+| TG-03 | Привязка записи клиента к Telegram | Бот + UI | `/start b_<токен>`; кнопка на `/b/:token` | готово | [telegram/booking-link.md](04-features/telegram/booking-link.md) |
+| TG-04 | Уведомления о событиях записи и сообщениях | Фон | `Notifier.Notify`, `Notifier.NotifyMessage` | готово | [telegram/event-notifications.md](04-features/telegram/event-notifications.md) |
+| TG-05 | Напоминания за 24 и 2 часа | Фон | `notify.Reminders` → `SendReminders` | готово | [telegram/reminders.md](04-features/telegram/reminders.md) |
 
 ### Кабинет клиента
 
