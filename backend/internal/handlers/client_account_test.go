@@ -29,7 +29,7 @@ func contact(chat, from, owner int64, phone string) telegram.Update {
 func TestClientAccount(t *testing.T) {
 	env := newTestEnv(t)
 	bot, notify, ctx := env.bot, env.notify, context.Background()
-	m := &client{t: t, base: env.srv.URL}
+	m := &apiClient{t: t, base: env.srv.URL}
 	var auth struct {
 		Token string `json:"token"`
 	}
@@ -51,13 +51,13 @@ func TestClientAccount(t *testing.T) {
 	type booked struct {
 		Telegram bool `json:"telegram"`
 	}
-	book := func(c *client, h int, phone string) booked {
+	book := func(c *apiClient, h int, phone string) booked {
 		var b booked
 		c.do("POST", "/api/public/masters/aiza-nails/bookings", map[string]any{"service_id": svc.ID, "starts_at": at(h),
 			"client_name": "Bermet", "client_phone": phone}, http.StatusCreated, &b)
 		return b
 	}
-	anon := &client{t: t, base: env.srv.URL}
+	anon := &apiClient{t: t, base: env.srv.URL}
 	book(anon, 11, "0555 123 456")
 	book(anon, 13, "+996 700 000 001")
 
@@ -94,7 +94,7 @@ func TestClientAccount(t *testing.T) {
 	}
 	anon.do("POST", "/api/client/login/check", check, http.StatusGone, nil)
 
-	me := &client{t: t, base: env.srv.URL, header: map[string]string{"X-Client-Token": session.Token}}
+	me := &apiClient{t: t, base: env.srv.URL, header: map[string]string{"X-Client-Token": session.Token}}
 	var who struct{ Phone, Name string }
 	me.do("GET", "/api/client/me", nil, http.StatusOK, &who)
 	if who.Name != "Bermet" {

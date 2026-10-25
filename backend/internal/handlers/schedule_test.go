@@ -10,7 +10,7 @@ import (
 // Integration test of schedule templates and shift cycles; see testServer.
 func TestScheduleTemplates(t *testing.T) {
 	srv := testServer(t)
-	m := &client{t: t, base: srv.URL}
+	m := &apiClient{t: t, base: srv.URL}
 
 	var auth struct {
 		Token string `json:"token"`
@@ -69,7 +69,7 @@ func TestScheduleTemplates(t *testing.T) {
 			Slots []any  `json:"slots"`
 		} `json:"days"`
 	}
-	c := &client{t: t, base: srv.URL}
+	c := &apiClient{t: t, base: srv.URL}
 	path := "/api/public/masters/aiza-nails/slots?days=7&date=" + today.Format(time.DateOnly) + "&service_id=" + strconv.FormatInt(svc.ID, 10)
 	c.do("GET", path, nil, http.StatusOK, &slots)
 	works := []bool{false, true, true, false, false, true, true}

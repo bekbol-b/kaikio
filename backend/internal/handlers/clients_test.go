@@ -4,15 +4,18 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
+
+	"kaikio/internal/client"
 )
 
 // Integration test of manual bookings and the client base; see testServer.
 func TestManualBookingAndClients(t *testing.T) {
 	env := newTestEnv(t)
 	srv := env.srv
-	m := &client{t: t, base: srv.URL}
+	m := &apiClient{t: t, base: srv.URL}
 
 	var auth struct {
 		Token string `json:"token"`
@@ -37,7 +40,7 @@ func TestManualBookingAndClients(t *testing.T) {
 	m.do("POST", "/api/master/bookings", book, http.StatusConflict, nil)
 
 	// The client shows up once, under the normalized phone.
-	var clients []Client
+	var clients []client.Client
 	m.do("GET", "/api/master/clients", nil, http.StatusOK, &clients)
 	if len(clients) != 1 || clients[0].Phone != "+996555123456" || clients[0].Bookings != 1 {
 		t.Fatalf("clients = %+v", clients)
@@ -46,7 +49,7 @@ func TestManualBookingAndClients(t *testing.T) {
 	path := "/api/master/clients/" + url.PathEscape("+996555123456")
 	m.do("PUT", path+"/note", map[string]string{"note": "  likes short nails "}, http.StatusOK, nil)
 	var card struct {
-		Client   Client `json:"client"`
+		Client   client.Client `json:"client"`
 		Bookings []struct {
 			ServiceName string `json:"service_name"`
 		} `json:"bookings"`
@@ -60,6 +63,8 @@ func TestManualBookingAndClients(t *testing.T) {
 	m.do("GET", "/api/master/clients/"+url.PathEscape("+996700000000"), nil, http.StatusNotFound, nil)
 	m.do("GET", "/api/master/clients/%20", nil, http.StatusNotFound, nil)
 	m.do("PUT", "/api/master/clients/%20/note", map[string]string{"note": "x"}, http.StatusNotFound, nil)
+	m.do("PUT", "/api/master/clients/"+url.PathEscape("+996700000000")+"/note", map[string]string{"note": "x"}, http.StatusNotFound, nil)
+	m.do("PUT", path+"/note", map[string]string{"note": strings.Repeat("я", client.MaxNote+1)}, http.StatusBadRequest, nil)
 
 	// The new tables of ADR 0013 get the same: the master is the owner and
 	// the one person on staff, and the client row has the latest name and
@@ -82,5 +87,13 @@ func TestManualBookingAndClients(t *testing.T) {
 	}
 	if owners != 1 || staff != 1 || wrong != 0 || name != "Бермет Касымова" || note != "likes short nails" {
 		t.Errorf("owners %d, staff %d, wrong bookings %d, client %q with note %q", owners, staff, wrong, name, note)
+	}
+
+	// The list counts both bookings under the latest name; neither is a
+	// visit yet, and the next one is the earlier of the two.
+	m.do("GET", "/api/master/clients", nil, http.StatusOK, &clients)
+	if len(clients) != 1 || clients[0].Name != "Бермет Касымова" || clients[0].Bookings != 2 || clients[0].Visits != 0 ||
+		clients[0].LastVisit != nil || clients[0].NextAt == nil || clients[0].NextAt.Format("15:04") != clients[0].FirstAt.Format("15:04") {
+		t.Errorf("clients = %+v", clients)
 	}
 }

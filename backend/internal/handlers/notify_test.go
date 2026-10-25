@@ -95,7 +95,7 @@ func TestRelDay(t *testing.T) {
 func TestTelegram(t *testing.T) {
 	env := newTestEnv(t)
 	bot, notify, ctx := env.bot, env.notify, context.Background()
-	m := &client{t: t, base: env.srv.URL}
+	m := &apiClient{t: t, base: env.srv.URL}
 	var auth struct {
 		Token string `json:"token"`
 	}
@@ -150,7 +150,7 @@ func TestTelegram(t *testing.T) {
 		TelegramBot string `json:"telegram_bot"`
 		Telegram    bool   `json:"telegram"`
 	}
-	c := &client{t: t, base: env.srv.URL}
+	c := &apiClient{t: t, base: env.srv.URL}
 	var b booking
 	c.do("POST", "/api/public/masters/aiza-nails/bookings", map[string]any{"service_id": svc.ID, "starts_at": at(12),
 		"client_name": "Бермет", "client_phone": "+996 555 123 456"}, http.StatusCreated, &b)

@@ -12,7 +12,7 @@ import (
 // reach the booking page.
 func TestTranslations(t *testing.T) {
 	env := newTestEnv(t)
-	m := &client{t: t, base: env.srv.URL}
+	m := &apiClient{t: t, base: env.srv.URL}
 	var auth struct {
 		Token string `json:"token"`
 	}
@@ -49,7 +49,7 @@ func TestTranslations(t *testing.T) {
 		Translations map[string]models.MasterText `json:"translations"`
 		Services     []svc                        `json:"services"`
 	}
-	(&client{t: t, base: env.srv.URL}).do("GET", "/api/public/masters/aiza-nails", nil, http.StatusOK, &page)
+	(&apiClient{t: t, base: env.srv.URL}).do("GET", "/api/public/masters/aiza-nails", nil, http.StatusOK, &page)
 	if page.Translations["en"].Bio != "Nail artist" || page.Translations["en"].About["experience"] != "6 years" {
 		t.Fatalf("master translations = %+v", page.Translations)
 	}

@@ -12,6 +12,7 @@ import (
 
 	"kaikio/internal/booking"
 	"kaikio/internal/catalog"
+	"kaikio/internal/client"
 	"kaikio/internal/content"
 	"kaikio/internal/httpx"
 	"kaikio/internal/i18n"
@@ -30,6 +31,7 @@ type MasterHandler struct {
 	Bookings *booking.Service
 	Catalog  *catalog.Service
 	Schedule *schedule.Service
+	Clients  *client.Service
 }
 
 func NewMasterHandler(db *pgxpool.Pool) *MasterHandler {

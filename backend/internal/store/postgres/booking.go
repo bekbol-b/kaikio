@@ -109,6 +109,11 @@ func (r *BookingRepo) Get(ctx context.Context, id int64) (*models.Booking, error
 	if err != nil {
 		return nil, bookingErr(err)
 	}
+	return bookingModel(row), nil
+}
+
+// bookingModel is a booking as the cabinet shows it.
+func bookingModel(row sqlcdb.GetBookingRow) *models.Booking {
 	b := &models.Booking{
 		ID: row.ID, ServiceID: row.ServiceID, ServiceName: row.ServiceName, Price: int(row.Price),
 		DurationMin: int(row.DurationMin), ClientName: row.ClientName, ClientPhone: row.ClientPhone,
@@ -120,7 +125,7 @@ func (r *BookingRepo) Get(ctx context.Context, id int64) (*models.Booking, error
 		rating := int(*row.ReviewRating)
 		b.ReviewRating = &rating
 	}
-	return b, nil
+	return b
 }
 
 // bookingErr turns database errors into the booking package's errors.
