@@ -13,10 +13,12 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"kaikio/internal/booking"
 	"kaikio/internal/db"
 	"kaikio/internal/mail"
 	"kaikio/internal/middleware"
 	"kaikio/internal/storage"
+	"kaikio/internal/store/postgres"
 )
 
 // Integration test of the main booking flow against a real Postgres.
@@ -63,6 +65,7 @@ type testEnv struct {
 	box    mailbox
 	bot    *fakeBot
 	notify *Notifier
+	pool   *pgxpool.Pool
 }
 
 func newTestEnv(t *testing.T) *testEnv {
@@ -96,6 +99,8 @@ func newTestEnv(t *testing.T) *testEnv {
 	notify := &Notifier{DB: pool, Bot: bot, BotName: "kaikio_test_bot", PublicURL: "https://kaikio.com", AppURL: "https://app.kaikio.com"}
 	master.Notify = notify
 	public.Notify = notify
+	bookings := &booking.Service{Repo: postgres.NewBookingRepo(pool)}
+	master.Bookings, public.Bookings = bookings, bookings
 	shell := appShell(t)
 	page := NewPageHandler(pool, func(context.Context) (string, error) { return shell, nil }, "https://kaikio.com")
 	authed := func(h http.HandlerFunc) http.Handler { return middleware.RequireAuth(secret, pool)(h) }
@@ -154,7 +159,7 @@ func newTestEnv(t *testing.T) *testEnv {
 
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return &testEnv{srv: srv, box: box, bot: bot, notify: notify}
+	return &testEnv{srv: srv, box: box, bot: bot, notify: notify, pool: pool}
 }
 
 type client struct {

@@ -39,6 +39,13 @@ jobs:
         with:
           version: v2.15.0
           working-directory: backend
+      - uses: sqlc-dev/setup-sqlc@v4
+        with:
+          sqlc-version: 1.31.1
+      - name: sqlc output matches the queries
+        run: |
+          sqlc generate
+          test -z "$(git status --porcelain -- internal/store/postgres/sqlcdb)" || (git status --porcelain -- internal/store/postgres/sqlcdb && exit 1)
       - name: go test (unit + integration on Postgres)
         run: go test -race -count=1 ./...
         env:
