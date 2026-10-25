@@ -103,12 +103,22 @@ func (c Client) call(ctx context.Context, method string, params, out any) error 
 		return fmt.Errorf("telegram %s: %s", method, resp.Status)
 	}
 	if !body.OK {
-		return fmt.Errorf("telegram %s: %s", method, body.Description)
+		return &APIError{Method: method, Description: body.Description}
 	}
 	if out != nil {
 		return json.Unmarshal(body.Result, out)
 	}
 	return nil
+}
+
+// APIError is Telegram's own answer that a call failed (a wrong token, a
+// blocked bot), as opposed to not reaching Telegram at all.
+type APIError struct {
+	Method, Description string
+}
+
+func (e *APIError) Error() string {
+	return fmt.Sprintf("telegram %s: %s", e.Method, e.Description)
 }
 
 func (c Client) Send(ctx context.Context, chatID int64, text string) error {
@@ -134,6 +144,28 @@ func (c Client) Username(ctx context.Context) (string, error) {
 	}
 	err := c.call(ctx, "getMe", map[string]any{}, &me)
 	return me.Username, err
+}
+
+// StartUsername is Username at server start: when Telegram can't be reached
+// it tries again, waiting first wait and then twice as long each time, so a
+// network hiccup during a deploy doesn't leave the server without its bot.
+// An answer from Telegram itself, such as a wrong token, is not retried.
+// Each try gets at most five times the first wait, so a Telegram that hangs instead of
+// failing doesn't hold the start for the full HTTP timeout.
+func (c Client) StartUsername(ctx context.Context, tries int, wait time.Duration) (string, error) {
+	limit := wait * 5
+	for i := 1; ; i++ {
+		try, cancel := context.WithTimeout(ctx, limit)
+		name, err := c.Username(try)
+		cancel()
+		var api *APIError
+		if err == nil || errors.As(err, &api) || i >= tries || ctx.Err() != nil {
+			return name, err
+		}
+		log.Printf("telegram bot not started yet (try %d of %d): %v", i, tries, err)
+		sleep(ctx, wait)
+		wait *= 2
+	}
 }
 
 // Poll long-polls for messages and hands each to handle until ctx ends.
