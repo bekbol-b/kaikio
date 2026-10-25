@@ -21,7 +21,10 @@ function span(from: string, to: string, date: string, tz: string): [number, numb
   const s = ymd(new Date(from), tz);
   const e = ymd(new Date(to), tz);
   if (s > date || e < date) return null;
-  return [s < date ? 0 : minuteOfDay(from, tz), e > date ? 1440 : minuteOfDay(to, tz)];
+  const start = s < date ? 0 : minuteOfDay(from, tz);
+  const end = e > date ? 1440 : minuteOfDay(to, tz);
+  // A booking that ends at midnight doesn't touch the next day.
+  return end > start ? [start, end] : null;
 }
 
 /** The calendar on a computer: a whole week, Monday to Sunday, by the hour. */
