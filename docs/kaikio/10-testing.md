@@ -25,7 +25,7 @@
 | E2E (после двух первых) | сборка и запуск API с Postgres, сборка и `vite preview` фронтенда, ожидание `/health`, `npx playwright test`; при падении — журналы и отчёт Playwright |
 
 - **Факт.** e2e в CI запускает API без `TELEGRAM_BOT_TOKEN` и `RESEND_API_KEY`: бот и почта работают как журнал.
-- **Вывод.** Миграции на копии прод-данных CI не проверяет. Тест `TestStaffClientsBackfill` проверяет перенос данных миграции 0017 на синтетических данных.
+- **Вывод.** Миграции на копии прод-данных CI не проверяет. Тест `TestStaffClientsBackfill` проверяет перенос данных миграции 0017 на синтетических данных, `TestCustomersMigrationKeepsBookings` и `TestCustomersConstraints` — что 0018 не меняет записи и держит ограничения `customers`.
 
 ## Состав тестов Go
 
