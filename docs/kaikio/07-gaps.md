@@ -36,7 +36,7 @@
 ### GAP-04. Управление сотрудниками и ролями
 
 - **Факт.** Таблицы `business_members` и `staff` созданы миграцией 0017 и заполняются при создании профиля, но не читаются: права в кабинете определяет `masters.user_id` ([03-data/decisions.md](03-data/decisions.md), решение 10).
-- **Факт.** API и интерфейса для сотрудников, ролей, приглашений нет. Таблицы `businesses`, `staff_services`, `customers`, `booking_items`, `outbox` из ADR 0013 не созданы.
+- **Факт.** API и интерфейса для сотрудников, ролей, приглашений нет. Таблицы `businesses`, `staff_services`, `booking_items`, `outbox` из ADR 0013 не созданы; `customers` создана миграцией 0018, но код её не заполняет.
 - **Рекомендация.** План в [06-scaling.md](06-scaling.md), рекомендация 5.2.
 
 ### GAP-05. Резервные копии
@@ -113,7 +113,7 @@
 
 | ID | Где написано | Что в коде | Где подробно |
 |---|---|---|---|
-| DOC-01 | `docs/domain.md`, «Термины»: клиент хранится в `bookings.client_*`, аккаунта нет | таблица `clients` (0017), вход клиента через Telegram (ADR 0010); тот же файл ниже описывает «Аккаунт клиента» | [01-overview.md](01-overview.md), «Словарь» |
+| DOC-01 | `docs/domain.md`, «Термины»: клиент хранится в `bookings.client_*`, аккаунта нет. Исправлено 2026-10-27: строки «Клиент» (`clients`) и «Клиентский профиль» (`customers`) | — | [01-overview.md](01-overview.md), «Словарь» |
 | DOC-02 | комментарий `TellClient` в `BookingSheet.tsx`: «Kaikio пока не пишет клиентам» | клиент с привязанным Telegram получает уведомления | [telegram/event-notifications.md](04-features/telegram/event-notifications.md) |
 | DOC-03 | комментарий к `Client.Name`: имя «из последней записи» | имя из `clients.name`, которое переписывает любая новая запись | [clients/clients-list.md](04-features/clients/clients-list.md) |
 | DOC-04 | ADR 0004: до пилота обязательны VPS, бэкап, мониторинг, Sentry | ничего из этого в репозитории нет | GAP-05, GAP-07 |

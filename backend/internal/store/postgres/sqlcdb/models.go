@@ -35,6 +35,7 @@ type Booking struct {
 	Reminded2hAt   *time.Time
 	StaffID        int64
 	ClientID       int64
+	CustomerID     *int64
 }
 
 type BookingEvent struct {
@@ -98,6 +99,13 @@ type ClientSession struct {
 	ChatID    int64
 	CreatedAt time.Time
 	ExpiresAt time.Time
+}
+
+type Customer struct {
+	ID        int64
+	UserID    int64
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 type EmailChange struct {

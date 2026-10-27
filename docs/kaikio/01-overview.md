@@ -75,7 +75,8 @@
 | Перенос мастером | `bookings.moved_from` | прежнее время, пока клиент не ответил ([booking/move-by-master.md](04-features/booking/move-by-master.md)) |
 | Журнал записи | `booking_events` | история изменений записи ([booking/booking-history.md](04-features/booking/booking-history.md)) |
 | Клиент (сущность) | `clients` | клиент мастера по телефону, с 0017 ([03-data/decisions.md](03-data/decisions.md), решение 9) |
+| Клиентский профиль | `customers` | клиент как аккаунт `users`, один на все бизнесы, с 0018 ([ADR 0014](../adr/0014-customers-on-accounts.md)); пока не заполняется |
 | Сессия клиента | `client_sessions` | вход в «Мои записи» через Telegram |
 | Язык страницы | `masters.locale` | основной язык текстов мастера ([platform/languages.md](04-features/platform/languages.md)) |
 
-**Факт.** `docs/domain.md` в строке «Клиент» пишет, что у клиента нет аккаунта и он хранится в `bookings.client_*`. В коде с миграции `0017` есть таблица `clients`, а с ADR 0010 — вход клиента через Telegram. Расхождение записано в [07-gaps.md](07-gaps.md).
+**Факт.** До 2026-10-27 `docs/domain.md` в строке «Клиент» писал, что у клиента нет аккаунта и он хранится в `bookings.client_*`. Теперь там `clients` и `customers` (DOC-01 в [07-gaps.md](07-gaps.md)).

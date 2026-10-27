@@ -1,6 +1,6 @@
 # Схема данных
 
-Схема собрана из миграций `backend/migrations/0001_init.sql` … `0017_staff_clients.sql`. Для проверки миграции применены по порядку к пустой базе PostgreSQL 16, и описания ниже сверены с выводом `\d <таблица>`. Почему данные устроены именно так, разобрано в [decisions.md](decisions.md).
+Схема собрана из миграций `backend/migrations/0001_init.sql` … `0018_customers.sql`. Для проверки миграции применены по порядку к пустой базе PostgreSQL 16, и описания ниже сверены с выводом `\d <таблица>`. Почему данные устроены именно так, разобрано в [decisions.md](decisions.md).
 
 Идентификаторы функций (`BKG-01` и другие) ведут в инвентарь [00-index.md](../00-index.md).
 
@@ -8,12 +8,12 @@
 
 | Таблица | Назначение | Миграция | Пишут | Читают |
 |---|---|---|---|---|
-| `users` | аккаунты мастеров | 0001, 0002, 0004 | AUTH-01, AUTH-04, AUTH-05, AUTH-06 | AUTH-02, AUTH-03 и все функции AUTH |
+| `users` | аккаунты людей (пока только мастеров) | 0001, 0002, 0004 | AUTH-01, AUTH-04, AUTH-05, AUTH-06 | AUTH-02, AUTH-03 и все функции AUTH |
 | `masters` | профиль мастера и его настройки | 0002, 0003, 0005, 0009, 0011, 0012 | PRF-01, SCH-01, TG-02, TG-01 | почти все функции |
 | `services` | услуги мастера | 0002, 0011, 0012 | CAT-01 | CAT-01, PUB-01, PUB-02, BKG-01, BKG-02, SCH-03 |
 | `working_hours` | рабочие интервалы по дням недели | 0002 | PRF-01, SCH-01 | SCH-01, SCH-03 |
 | `time_off` | выходные и перерывы | 0002 | SCH-02 | SCH-02, SCH-03 |
-| `bookings` | записи | 0002, 0003, 0006, 0009, 0014, 0017 | BKG-01, BKG-02, BKG-04, BKG-05, BKG-07, BKG-08, BKG-09, TG-03, TG-05, TG-01 | большинство функций |
+| `bookings` | записи | 0002, 0003, 0006, 0009, 0014, 0017, 0018 | BKG-01, BKG-02, BKG-04, BKG-05, BKG-07, BKG-08, BKG-09, TG-03, TG-05, TG-01 | большинство функций |
 | `client_notes` | старая копия заметки о клиенте | 0003 | CLI-03 | никто |
 | `password_resets` | ссылки восстановления пароля | 0004 | AUTH-06, AUTH-04, AUTH-05 | AUTH-06 |
 | `email_changes` | ссылки подтверждения нового email | 0004 | AUTH-05, AUTH-04, AUTH-06 | AUTH-05 |
@@ -26,14 +26,15 @@
 | `business_members` | роли пользователей в бизнесе | 0017 | PRF-01 | никто |
 | `staff` | исполнители записей | 0017 | PRF-01 | BKG-01, BKG-02 (подзапрос при вставке) |
 | `clients` | клиенты мастера | 0017 | BKG-01, BKG-02, CLI-03 | CLI-01, CLI-02, CLI-03 |
+| `customers` | клиентский профиль аккаунта на всю платформу | 0018 | никто | никто |
 | `schema_migrations` | применённые миграции | создаёт раннер | `db.RunMigrations` | `db.RunMigrations` |
 
-Итого 19 таблиц: 18 из миграций и `schema_migrations`, которую создаёт раннер.
+Итого 20 таблиц: 19 из миграций и `schema_migrations`, которую создаёт раннер.
 
 Другие объекты базы:
 
 - расширение `btree_gist` (0002), нужно для ограничений `EXCLUDE` по `bigint` и диапазону времени;
-- функция `set_updated_at()` (0014) и триггеры `BEFORE UPDATE` на `masters`, `services`, `client_notes` (0014), `staff`, `clients` (0017). На `bookings` триггера нет;
+- функция `set_updated_at()` (0014) и триггеры `BEFORE UPDATE` на `masters`, `services`, `client_notes` (0014), `staff`, `clients` (0017), `customers` (0018). На `bookings` триггера нет;
 - представлений, процедур, последовательностей вне `BIGSERIAL` и партиций нет.
 
 ## ER-схемы
@@ -51,6 +52,7 @@ erDiagram
   masters ||--o{ business_members : "master_id, CASCADE"
   masters ||--o{ staff : "master_id, CASCADE"
   users |o--o{ staff : "user_id, SET NULL"
+  users ||--o| customers : "customers.user_id (UNIQUE), RESTRICT"
   users {
     bigint id PK
     text email UK
@@ -63,6 +65,10 @@ erDiagram
     bigint user_id FK,UK
     text slug UK
     text telegram_link_code UK
+  }
+  customers {
+    bigint id PK
+    bigint user_id FK,UK
   }
   business_members {
     bigint master_id PK,FK
@@ -141,6 +147,7 @@ erDiagram
   services |o--o{ bookings : "service_id, SET NULL"
   clients ||--o{ bookings : "(client_id, master_id), NO ACTION"
   staff ||--o{ bookings : "(staff_id, master_id), NO ACTION"
+  customers |o--o{ bookings : "customer_id, RESTRICT"
   masters ||--o{ clients : "master_id, CASCADE"
   bookings ||--o| reviews : "(booking_id, master_id), CASCADE"
   masters ||--o{ reviews : "master_id, CASCADE"
@@ -152,6 +159,7 @@ erDiagram
     bigint master_id FK
     bigint staff_id FK
     bigint client_id FK
+    bigint customer_id FK
     bigint service_id FK
     text status
     timestamptz starts_at
@@ -164,6 +172,10 @@ erDiagram
     bigint master_id FK
     text phone
     text note
+  }
+  customers {
+    bigint id PK
+    bigint user_id FK,UK
   }
   reviews {
     bigint id PK
@@ -220,7 +232,7 @@ erDiagram
 
 ### users
 
-Аккаунт мастера: email и пароль.
+Аккаунт человека: email и пароль. Пока аккаунты заводят только мастера; по [ADR 0014](../../adr/0014-customers-on-accounts.md) тот же аккаунт станет и клиентом через `customers`.
 
 | Поле | Тип | NULL | По умолчанию | Ограничения |
 |---|---|---|---|---|
@@ -231,11 +243,11 @@ erDiagram
 | `locale` | `text` | нет | `'ru'` | CHECK `users_locale_check`: `ky`, `ru`, `en` |
 | `token_version` | `integer` | нет | `0` | |
 
-- **Связи.** 1:0..1 с `masters` (через `masters.user_id UNIQUE`), 1:N с `password_resets`, `email_changes`, `business_members`, 1:N с `staff` через необязательный `staff.user_id`.
+- **Связи.** 1:0..1 с `masters` (через `masters.user_id UNIQUE`), 1:N с `password_resets`, `email_changes`, `business_members`, 1:N с `staff` через необязательный `staff.user_id`, 1:0..1 с `customers` (через `customers.user_id UNIQUE`).
 - **Кто пишет.** Вставка: AUTH-01. Обновление `password_hash` и `token_version`: AUTH-04, AUTH-06. Обновление `email` и `token_version`: AUTH-05. Код в `handlers/auth.go`.
 - **Кто читает.** AUTH-02 по email, AUTH-03 (`middleware/auth.go` читает `token_version` на каждый запрос кабинета), AUTH-04, AUTH-05, AUTH-06.
 - **Жизненный цикл.** Создаётся при регистрации. API не удаляет пользователей и не меняет `locale` после регистрации.
-- **Удаление.** Удаление строки вручную каскадом удалит профиль мастера и через него услуги, график, записи, клиентов, отзывы, фото (только строки, не файлы), чаты и журнал. В `staff.user_id` станет `NULL`.
+- **Удаление.** Удаление строки вручную каскадом удалит профиль мастера и через него услуги, график, записи, клиентов, отзывы, фото (только строки, не файлы), чаты и журнал. В `staff.user_id` станет `NULL`. Пользователя с клиентским профилем удалить нельзя: `customers.user_id` с `RESTRICT`.
 - **Инварианты.** Email хранится в нижнем регистре без пробелов по краям: так делает `normalizeEmail` в `handlers/auth.go`. Уникальность в базе чувствительна к регистру, поэтому инвариант держит только код. `token_version` растёт при каждой смене пароля или email и делает старые JWT недействительными (AUTH-03).
 - **Риски.** Ручная вставка email в другом регистре создаст дубликат. Каскад от `users` удаляет историю записей без возможности восстановления (см. [decisions.md](decisions.md)).
 
@@ -372,6 +384,7 @@ erDiagram
 | `reminded_24h_at`, `reminded_2h_at` | `timestamptz` | да | | когда отправлено напоминание |
 | `staff_id` | `bigint` | нет | | FK `(staff_id, master_id)` → `staff(id, master_id)`, NO ACTION |
 | `client_id` | `bigint` | нет | | FK `(client_id, master_id)` → `clients(id, master_id)`, NO ACTION |
+| `customer_id` | `bigint` | да | | FK → `customers(id)` ON DELETE RESTRICT; вошедший клиент, который записался. Пока всегда `NULL` |
 
 Индексы и ограничения:
 
@@ -384,12 +397,13 @@ erDiagram
 | `bookings_master_phone_idx` | `(master_id, client_phone)` | осталось от поиска клиента по телефону до 0017 |
 | `bookings_client_phone_idx` | `(client_phone, starts_at DESC)` | «Мои записи» по телефону (ACC-02) |
 | `bookings_client_id_idx` | `(client_id, starts_at DESC)` | карточка клиента (CLI-02) |
+| `bookings_customer_id_idx` | `(customer_id, starts_at DESC) WHERE customer_id IS NOT NULL` | записи клиента по аккаунту (будущие «Мои записи»), индекс FK |
 | `bookings_service_idx` | `(service_id)` | `SET NULL` при удалении услуги без полного просмотра |
 | `bookings_reminders_idx` | `(starts_at) WHERE status = 'confirmed' AND telegram_chat_id IS NOT NULL` | напоминания (TG-05) |
 | `bookings_no_overlap` | `EXCLUDE USING gist (master_id WITH =, tstzrange(starts_at, ends_at) WITH &&) WHERE status = 'confirmed'` | нет двух подтверждённых записей мастера на одно время |
 | `bookings_staff_no_overlap` | то же по `staff_id` | то же для исполнителя |
 
-- **Связи.** N:1 с `masters`, `services` (необязательно), `clients`, `staff`. 1:0..1 с `reviews`. 1:N с `booking_messages`, `booking_events`.
+- **Связи.** N:1 с `masters`, `services` (необязательно), `clients`, `staff`, `customers` (необязательно). 1:0..1 с `reviews`. 1:N с `booking_messages`, `booking_events`.
 - **Кто пишет.**
   - Вставка: BKG-01, BKG-02 через `InsertBooking` (`queries/booking.sql`). Тот же запрос создаёт или обновляет строку `clients`.
   - Статус: BKG-04, BKG-07 (`SetBookingStatus`).
@@ -402,6 +416,7 @@ erDiagram
 - **Инварианты.**
   - Подтверждённые записи мастера не пересекаются (`bookings_no_overlap`). Это единственная защита от двойного бронирования в гонке: проверка слотов в коде читает базу вне транзакции записи (раздел «Защита от двойной записи»).
   - `staff_id` и `client_id` принадлежат тому же мастеру (составные FK).
+  - `customer_id` глобальный, поэтому FK простой. Код его пока не ставит; старые записи не связываются с клиентами по телефону ([ADR 0014](../../adr/0014-customers-on-accounts.md)).
   - `ends_at = starts_at + duration_min` держит код (`booking.Service`), база это не проверяет.
   - `client_name` и `client_phone` в записи дублируют `clients.name` и `clients.phone` ([decisions.md](decisions.md)).
 - **Риски.**
@@ -630,6 +645,23 @@ FK `reviews_booking_id_master_id_fkey (booking_id, master_id)` → `bookings(id,
 - **Инварианты.** Телефон хранится в нормализованном виде (`normalizePhone`, `handlers/store.go`). База формат не проверяет.
 - **Риски.** Имя перезаписывается при каждой новой записи. Если клиент указал другое имя, прежнее теряется.
 
+### customers
+
+Клиентский профиль аккаунта, один на всю платформу ([ADR 0014](../../adr/0014-customers-on-accounts.md)). Этап expand: таблица есть, код в неё пока не пишет.
+
+| Поле | Тип | NULL | По умолчанию | Ограничения |
+|---|---|---|---|---|
+| `id` | `bigint` | нет | identity | PK |
+| `user_id` | `bigint` | нет | | UNIQUE `customers_user_id_key`, FK `customers_user_id_fkey` → `users(id)` ON DELETE RESTRICT |
+| `created_at`, `updated_at` | `timestamptz` | нет | `now()` | триггер `customers_set_updated_at` |
+
+- **Связи.** 1:1 с `users`, 1:N с `bookings` через необязательный `bookings.customer_id`.
+- **Кто пишет.** Никто. Строки появятся с регистрацией клиентов.
+- **Кто читает.** Никто.
+- **Жизненный цикл.** Удалить профиль, на который ссылается запись, нельзя (`bookings_customer_id_fkey` с `RESTRICT`).
+- **Инварианты.** Один профиль на аккаунт (`customers_user_id_key`). Один аккаунт может быть и клиентом, и мастером.
+- **Риски.** В `users` обязательны `email` и `password_hash`, а клиент входит через Telegram по телефону: до регистрации клиентов это надо решить (ADR 0014, «Последствия»).
+
 ### schema_migrations
 
 Создаётся раннером (`internal/db/db.go`), а не миграцией.
@@ -694,7 +726,7 @@ FK `reviews_booking_id_master_id_fkey (booking_id, master_id)` → `bookings(id,
 7. Файл с первой строкой `-- kaikio:no-transaction` выполняется без транзакции. Остальные — каждый в своей транзакции вместе с записью в `schema_migrations`.
 8. Отката миграций (down) нет.
 
-**Факт.** Тесты `internal/db` проверяют: повторный запуск ничего не меняет, правка применённого файла останавливает запуск, у каждого внешнего ключа есть индекс, номера миграций не повторяются, бэкфилл 0017 корректен (`db_test.go`, `backfill_test.go`).
+**Факт.** Тесты `internal/db` проверяют: повторный запуск ничего не меняет, правка применённого файла останавливает запуск, у каждого внешнего ключа есть индекс, номера миграций не повторяются, бэкфилл 0017 корректен, 0018 не меняет старые записи и держит ограничения `customers` (`db_test.go`, `backfill_test.go`, `customers_test.go`).
 
 **Вывод.** Подключение к базе и все миграции должны уложиться в общий контекст 30 секунд из `main.go`. Долгая миграция на большой таблице не даст API стартовать. Для таких изменений нужен `-- kaikio:no-transaction` и отдельный запуск (см. [06-scaling.md](../06-scaling.md)).
 
@@ -719,6 +751,7 @@ FK `reviews_booking_id_master_id_fkey (booking_id, master_id)` → `bookings(id,
 | 0015 | `booking_events` |
 | 0016 | `booking_events.kind`, `from_starts_at`, `to_starts_at` |
 | 0017 | `business_members`, `staff`, `clients`; `bookings.staff_id`, `bookings.client_id`, `bookings_staff_no_overlap` |
+| 0018 | `customers`; `bookings.customer_id` и `bookings_customer_id_idx` |
 
 ## Пределы роста
 
