@@ -11,3 +11,12 @@
 | [0003](0003-frontend-react.md) | Фронтенд на React + Vite + TypeScript, PWA | Принято |
 | [0004](0004-hosting.md) | Хостинг на Mac через Cloudflare Tunnel, VPS перед пилотом | Принято |
 | [0005](0005-workflow.md) | GitHub Issues, trunk-based, PR + CI, документация в репо | Принято |
+| [0006](0006-qr-code.md) | QR-код страницы мастера на клиенте через `qrcode` | Принято |
+| [0007](0007-account-security.md) | Письма через Resend, лимиты попыток в памяти, версия токена | Принято |
+| [0008](0008-photo-storage.md) | Фото работ на диске за интерфейсом, R2 позже | Принято |
+| [0009](0009-telegram-bot.md) | Telegram-бот через Bot API и long polling, без библиотеки | Принято |
+| [0010](0010-client-login-telegram.md) | Вход клиента через Telegram-бота по своему номеру, без SMS и пароля | Принято |
+| [0011](0011-backend-layers.md) | Слои бэкенда и пакеты по областям, sqlc, slog | Принято |
+| [0012](0012-database-conventions.md) | Правила схемы базы и миграций | Принято |
+| [0013](0013-data-model-business.md) | Модель данных: бизнес, сотрудники, клиенты | Принято |
+| [0014](0014-customers-on-accounts.md) | Клиентский профиль `customers` на едином аккаунте `users` | Принято, уточняет 0013 |

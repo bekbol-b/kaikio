@@ -1,0 +1,29 @@
+# SQL for internal/store/postgres: queries in queries/*.sql, Go code
+# generated into internal/store/postgres/sqlcdb. Run `make sqlc` after
+# changing a query or adding a migration; CI checks the code is up to date.
+version: "2"
+sql:
+  - engine: postgresql
+    schema: migrations
+    queries: internal/store/postgres/queries
+    gen:
+      go:
+        package: sqlcdb
+        out: internal/store/postgres/sqlcdb
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        overrides:
+          - db_type: timestamptz
+            go_type: time.Time
+          - db_type: timestamptz
+            nullable: true
+            go_type:
+              type: time.Time
+              pointer: true
+          - db_type: date
+            go_type: time.Time
+          - db_type: date
+            nullable: true
+            go_type:
+              type: time.Time
+              pointer: true

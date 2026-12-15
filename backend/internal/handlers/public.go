@@ -10,15 +10,23 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"kaikio/internal/booking"
+	"kaikio/internal/catalog"
 	"kaikio/internal/httpx"
 	"kaikio/internal/i18n"
 	"kaikio/internal/models"
 	"kaikio/internal/schedule"
+	"kaikio/internal/storage"
 )
 
 // PublicHandler serves the client-facing booking page; no auth.
 type PublicHandler struct {
-	DB *pgxpool.Pool
+	DB       *pgxpool.Pool
+	Photos   storage.Store
+	Notify   *Notifier
+	Bookings *booking.Service
+	Catalog  *catalog.Service
+	Schedule *schedule.Service
 }
 
 func NewPublicHandler(db *pgxpool.Pool) *PublicHandler {
@@ -26,14 +34,21 @@ func NewPublicHandler(db *pgxpool.Pool) *PublicHandler {
 }
 
 type publicMaster struct {
-	Slug        string           `json:"slug"`
-	DisplayName string           `json:"display_name"`
-	Bio         string           `json:"bio"`
-	Phone       string           `json:"phone"`
-	Address     string           `json:"address"`
-	Timezone    string           `json:"timezone"`
-	Locale      string           `json:"locale"`
-	Services    []models.Service `json:"services"`
+	Slug        string            `json:"slug"`
+	DisplayName string            `json:"display_name"`
+	Bio         string            `json:"bio"`
+	About       map[string]string `json:"about"`
+	// The page shows a translation in the client's language when there is one.
+	Translations map[string]models.MasterText `json:"translations"`
+	Phone        string                       `json:"phone"`
+	Address      string                       `json:"address"`
+	Instagram    string                       `json:"instagram"`
+	Timezone     string                       `json:"timezone"`
+	Locale       string                       `json:"locale"`
+	Services     []models.Service             `json:"services"`
+	Photos       []Photo                      `json:"photos"`
+	Rating       RatingSummary                `json:"rating"`
+	Reviews      []Review                     `json:"reviews"` // the newest few; the rest via /reviews
 }
 
 func (h *PublicHandler) master(w http.ResponseWriter, r *http.Request) *models.Master {
@@ -43,21 +58,20 @@ func (h *PublicHandler) master(w http.ResponseWriter, r *http.Request) *models.M
 		return nil
 	}
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return nil
 	}
 	return m
 }
 
 func (h *PublicHandler) service(w http.ResponseWriter, r *http.Request, m *models.Master, id int64) *models.Service {
-	s, err := scanService(h.DB.QueryRow(r.Context(), `SELECT `+serviceCols+` FROM services
-		WHERE id = $1 AND master_id = $2 AND is_active`, id, m.ID))
-	if errors.Is(err, pgx.ErrNoRows) {
+	s, err := h.Catalog.Get(r.Context(), m.ID, id, true)
+	if errors.Is(err, catalog.ErrNotFound) {
 		httpx.Error(w, r, http.StatusNotFound, "service_not_found")
 		return nil
 	}
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return nil
 	}
 	return s
@@ -68,20 +82,41 @@ func (h *PublicHandler) GetMaster(w http.ResponseWriter, r *http.Request) {
 	if m == nil {
 		return
 	}
-	services, err := listServices(r.Context(), h.DB, m.ID, true)
+	services, err := h.Catalog.List(r.Context(), m.ID, true)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
+		return
+	}
+	photos, err := listPhotos(r.Context(), h.DB, m.ID)
+	if err != nil {
+		httpx.Internal(w, r, err)
+		return
+	}
+	rating, err := ratingSummary(r.Context(), h.DB, m.ID)
+	if err != nil {
+		httpx.Internal(w, r, err)
+		return
+	}
+	if rating.Count < minReviewsForAverage {
+		rating.Average = nil
+	}
+	reviews, _, err := listReviews(r.Context(), h.DB, m.ID, 0, 3, true)
+	if err != nil {
+		httpx.Internal(w, r, err)
 		return
 	}
 	httpx.JSON(w, http.StatusOK, publicMaster{
-		Slug: m.Slug, DisplayName: m.DisplayName, Bio: m.Bio, Phone: m.Phone, Address: m.Address,
-		Timezone: m.Timezone, Locale: m.Locale, Services: services,
+		Slug: m.Slug, DisplayName: m.DisplayName, Bio: m.Bio, About: m.About, Translations: m.Translations, Phone: m.Phone, Address: m.Address,
+		Instagram: m.Instagram, Timezone: m.Timezone, Locale: m.Locale, Services: services, Photos: photos,
+		Rating: rating, Reviews: reviews,
 	})
 }
 
 type daySlots struct {
-	Date  string `json:"date"`
-	Slots []slot `json:"slots"`
+	Date  string          `json:"date"`
+	Slots []slot          `json:"slots"`
+	Open  []schedule.Span `json:"open"` // working hours, minutes from midnight
+	Busy  []schedule.Span `json:"busy"` // taken parts of them, without any details
 }
 
 type slot struct {
@@ -103,8 +138,7 @@ func (h *PublicHandler) GetSlots(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	loc := masterLoc(m)
-	now := time.Now()
-	today := now.In(loc)
+	today := time.Now().In(loc)
 	start := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, loc)
 	if d := q.Get("date"); d != "" {
 		parsed, err := time.ParseInLocation("2006-01-02", d, loc)
@@ -123,26 +157,15 @@ func (h *PublicHandler) GetSlots(w http.ResponseWriter, r *http.Request) {
 		}
 		days = n
 	}
-	end := start.AddDate(0, 0, days)
-
-	ctx := r.Context()
-	hours, err := loadHours(ctx, h.DB, m.ID)
+	slotDays, err := h.Schedule.Days(r.Context(), m.ID, s.DurationMin, start, days)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
-	busy, err := loadBusy(ctx, h.DB, m.ID, start, end)
-	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
-		return
-	}
-	in := slotsInput(m, hours, busy, s.DurationMin, now)
-
 	out := make([]daySlots, 0, days)
-	for d := start; d.Before(end); d = d.AddDate(0, 0, 1) {
-		in.Date = d
-		ds := daySlots{Date: d.Format("2006-01-02"), Slots: []slot{}}
-		for _, t := range schedule.Slots(in) {
+	for _, d := range slotDays {
+		ds := daySlots{Date: d.Date.Format(time.DateOnly), Slots: []slot{}, Open: d.Open, Busy: d.Busy}
+		for _, t := range d.Slots {
 			ds.Slots = append(ds.Slots, slot{Time: t.In(loc).Format("15:04"), StartsAt: t})
 		}
 		out = append(out, ds)
@@ -165,7 +188,22 @@ type bookResponse struct {
 	MasterName  string `json:"master_name"`
 	MasterSlug  string `json:"master_slug"`
 	Address     string `json:"address"`
+	MasterPhone string `json:"master_phone"`
 	Timezone    string `json:"timezone"`
+	// The client's review of the visit, or whether they may leave one now.
+	Review    *Review `json:"review"`
+	CanReview bool    `json:"can_review"`
+	// The bot's username for "Remind me in Telegram" ("" without a bot), and
+	// whether this booking's reminders already go to a chat.
+	TelegramBot string `json:"telegram_bot"`
+	Telegram    bool   `json:"telegram"`
+}
+
+func (h *PublicHandler) botName() string {
+	if h.Notify == nil {
+		return ""
+	}
+	return h.Notify.BotName
 }
 
 func (h *PublicHandler) CreateBooking(w http.ResponseWriter, r *http.Request) {
@@ -200,46 +238,26 @@ func (h *PublicHandler) CreateBooking(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ctx := r.Context()
-	now := time.Now()
-	startsAt := req.StartsAt
-	endsAt := startsAt.Add(time.Duration(s.DurationMin) * time.Minute)
-
-	hours, err := loadHours(ctx, h.DB, m.ID)
-	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
-		return
-	}
-	dayStart := startsAt.Add(-24 * time.Hour)
-	busy, err := loadBusy(ctx, h.DB, m.ID, dayStart, endsAt.Add(24*time.Hour))
-	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
-		return
-	}
-	if !schedule.Fits(slotsInput(m, hours, busy, s.DurationMin, now), startsAt) {
-		httpx.Error(w, r, http.StatusConflict, "slot_unavailable")
-		return
-	}
-
+	// A signed-in client booking with their own number gets reminders at once.
+	chat := h.sessionChat(r.Context(), r, phone)
 	token := newToken()
-	b, err := scanBooking(h.DB.QueryRow(ctx, `
-		INSERT INTO bookings (master_id, service_id, service_name, price, duration_min,
-			client_name, client_phone, client_note, client_locale, starts_at, ends_at, cancel_token)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING `+bookingCols,
-		m.ID, s.ID, s.Name, s.Price, s.DurationMin, req.ClientName, phone, req.ClientNote,
-		req.Locale, startsAt, endsAt, token))
-	// The exclusion constraint catches two clients racing for one slot.
-	if pgCode(err) == pgExclusionViolation {
+	b, err := h.Bookings.Create(r.Context(), booking.ByClient, booking.New{
+		MasterID: m.ID, ServiceID: s.ID, ServiceName: s.Name, Price: s.Price, DurationMin: s.DurationMin,
+		ClientName: req.ClientName, ClientPhone: phone, ClientNote: req.ClientNote, ClientLocale: req.Locale,
+		StartsAt: req.StartsAt, Source: models.SourceOnline, Token: token, TelegramChatID: chat,
+	})
+	if errors.Is(err, booking.ErrSlotTaken) {
 		httpx.Error(w, r, http.StatusConflict, "slot_unavailable")
 		return
 	}
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
+	h.Notify.Notify(b.ID, evCreated, time.Time{})
 	httpx.JSON(w, http.StatusCreated, bookResponse{
 		Booking: *b, CancelToken: token, MasterName: m.DisplayName, MasterSlug: m.Slug,
-		Address: m.Address, Timezone: m.Timezone,
+		Address: m.Address, MasterPhone: m.Phone, Timezone: m.Timezone, TelegramBot: h.botName(), Telegram: chat != nil,
 	})
 }
 
@@ -247,44 +265,107 @@ func (h *PublicHandler) bookingByToken(w http.ResponseWriter, r *http.Request) (
 	token := r.PathValue("token")
 	row := h.DB.QueryRow(r.Context(), `SELECT b.id, b.service_id, b.service_name, b.price, b.duration_min,
 		b.client_name, b.client_phone, b.client_note, b.client_locale, b.starts_at, b.ends_at, b.status,
-		b.created_at, m.display_name, m.slug, m.address, m.timezone
+		b.source, b.created_at, b.master_message, b.moved_from, m.display_name, m.slug, m.address, m.phone, m.timezone,
+		b.telegram_chat_id IS NOT NULL
 		FROM bookings b JOIN masters m ON m.id = b.master_id WHERE b.cancel_token = $1`, token)
 	var resp bookResponse
 	b := &resp.Booking
 	err := row.Scan(&b.ID, &b.ServiceID, &b.ServiceName, &b.Price, &b.DurationMin, &b.ClientName,
-		&b.ClientPhone, &b.ClientNote, &b.ClientLocale, &b.StartsAt, &b.EndsAt, &b.Status, &b.CreatedAt,
-		&resp.MasterName, &resp.MasterSlug, &resp.Address, &resp.Timezone)
+		&b.ClientPhone, &b.ClientNote, &b.ClientLocale, &b.StartsAt, &b.EndsAt, &b.Status, &b.Source, &b.CreatedAt,
+		&b.MasterMessage, &b.MovedFrom, &resp.MasterName, &resp.MasterSlug, &resp.Address, &resp.MasterPhone, &resp.Timezone,
+		&resp.Telegram)
 	if errors.Is(err, pgx.ErrNoRows) {
 		httpx.Error(w, r, http.StatusNotFound, "booking_not_found")
 		return nil, false
 	}
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return nil, false
 	}
 	resp.CancelToken = token
+	resp.TelegramBot = h.botName()
 	return &resp, true
 }
 
 func (h *PublicHandler) GetBooking(w http.ResponseWriter, r *http.Request) {
-	if b, ok := h.bookingByToken(w, r); ok {
-		httpx.JSON(w, http.StatusOK, b)
+	h.writeBooking(w, r, http.StatusOK)
+}
+
+// writeBooking answers with the client's booking page data.
+func (h *PublicHandler) writeBooking(w http.ResponseWriter, r *http.Request, status int) {
+	b, ok := h.bookingByToken(w, r)
+	if !ok {
+		return
 	}
+	if err := h.clientReview(r.Context(), b); err != nil {
+		httpx.Internal(w, r, err)
+		return
+	}
+	httpx.JSON(w, status, b)
 }
 
 // CancelBooking lets the client cancel a confirmed booking that hasn't started.
 func (h *PublicHandler) CancelBooking(w http.ResponseWriter, r *http.Request) {
-	tag, err := h.DB.Exec(r.Context(), `UPDATE bookings SET status = 'cancelled_client', updated_at = now()
-		WHERE cancel_token = $1 AND status = 'confirmed' AND starts_at > now()`, r.PathValue("token"))
-	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+	id, changed, err := h.Bookings.CancelByClient(r.Context(), r.PathValue("token"))
+	switch {
+	case errors.Is(err, booking.ErrNotFound):
+		httpx.Error(w, r, http.StatusNotFound, "booking_not_found")
+		return
+	case errors.Is(err, booking.ErrTransition):
+		httpx.Error(w, r, http.StatusConflict, "booking_not_cancellable")
+		return
+	case err != nil:
+		httpx.Internal(w, r, err)
 		return
 	}
-	if tag.RowsAffected() == 0 {
-		if _, ok := h.bookingByToken(w, r); ok {
-			httpx.Error(w, r, http.StatusConflict, "booking_not_cancellable")
-		}
+	if changed {
+		h.Notify.Notify(id, evClientCancel, time.Time{})
+	}
+	h.GetBooking(w, r)
+}
+
+// AcceptBooking is the client agreeing to the time the master moved their booking to.
+func (h *PublicHandler) AcceptBooking(w http.ResponseWriter, r *http.Request) {
+	id, changed, err := h.Bookings.AcceptByClient(r.Context(), r.PathValue("token"))
+	switch {
+	case errors.Is(err, booking.ErrNotFound):
+		httpx.Error(w, r, http.StatusNotFound, "booking_not_found")
+		return
+	case err != nil:
+		httpx.Internal(w, r, err)
 		return
 	}
+	if changed {
+		h.Notify.Notify(id, evClientAccept, time.Time{})
+	}
+	h.GetBooking(w, r)
+}
+
+// RescheduleBooking moves the client's booking to another free slot. It also
+// brings back a booking the master cancelled, so the client can pick a new time.
+func (h *PublicHandler) RescheduleBooking(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		StartsAt time.Time `json:"starts_at"`
+	}
+	if err := httpx.Decode(r, &req); err != nil {
+		httpx.Error(w, r, http.StatusBadRequest, "invalid_body")
+		return
+	}
+	id, old, err := h.Bookings.RescheduleByClient(r.Context(), r.PathValue("token"), req.StartsAt)
+	switch {
+	case errors.Is(err, booking.ErrNotFound):
+		httpx.Error(w, r, http.StatusNotFound, "booking_not_found")
+		return
+	case errors.Is(err, booking.ErrTransition):
+		httpx.Error(w, r, http.StatusConflict, "booking_not_reschedulable")
+		return
+	case errors.Is(err, booking.ErrSlotTaken):
+		httpx.Error(w, r, http.StatusConflict, "slot_unavailable")
+		return
+	case err != nil:
+		httpx.Internal(w, r, err)
+		return
+	}
+	h.Notify.Notify(id, evClientMoved, old)
 	h.GetBooking(w, r)
 }

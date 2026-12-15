@@ -10,17 +10,28 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"kaikio/internal/booking"
+	"kaikio/internal/catalog"
+	"kaikio/internal/client"
+	"kaikio/internal/content"
 	"kaikio/internal/httpx"
 	"kaikio/internal/i18n"
 	"kaikio/internal/middleware"
 	"kaikio/internal/models"
 	"kaikio/internal/schedule"
+	"kaikio/internal/storage"
 )
 
 // MasterHandler serves the master's own cabinet: profile, services,
 // schedule and bookings. Every route requires auth.
 type MasterHandler struct {
-	DB *pgxpool.Pool
+	DB       *pgxpool.Pool
+	Photos   storage.Store
+	Notify   *Notifier
+	Bookings *booking.Service
+	Catalog  *catalog.Service
+	Schedule *schedule.Service
+	Clients  *client.Service
 }
 
 func NewMasterHandler(db *pgxpool.Pool) *MasterHandler {
@@ -36,7 +47,7 @@ func (h *MasterHandler) current(w http.ResponseWriter, r *http.Request) *models.
 		return nil
 	}
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return nil
 	}
 	return m
@@ -52,11 +63,16 @@ type profileRequest struct {
 	Slug        string `json:"slug"`
 	DisplayName string `json:"display_name"`
 	Bio         string `json:"bio"`
-	Phone       string `json:"phone"`
-	Address     string `json:"address"`
-	Locale      string `json:"locale"`
-	SlotStepMin int    `json:"slot_step_min"`
-	IsPublished *bool  `json:"is_published"`
+	// About is left as it is when the request has none.
+	About map[string]string `json:"about"`
+	// Translations are left as they are when the request has none.
+	Translations map[string]models.MasterText `json:"translations"`
+	Phone        string                       `json:"phone"`
+	Address      string                       `json:"address"`
+	Instagram    string                       `json:"instagram"`
+	Locale       string                       `json:"locale"`
+	SlotStepMin  int                          `json:"slot_step_min"`
+	IsPublished  *bool                        `json:"is_published"`
 }
 
 var allowedSteps = map[int]bool{5: true, 10: true, 15: true, 20: true, 30: true, 60: true}
@@ -104,6 +120,28 @@ func (h *MasterHandler) PutProfile(w http.ResponseWriter, r *http.Request) {
 		}
 		req.Phone = p
 	}
+	ig, ok := normalizeInstagram(req.Instagram)
+	if !ok {
+		httpx.Error(w, r, http.StatusBadRequest, "instagram_invalid")
+		return
+	}
+	req.Instagram = ig
+	if req.About != nil {
+		about, ok := content.CleanBlocks(req.About, content.AboutBlocks)
+		if !ok {
+			httpx.Error(w, r, http.StatusBadRequest, "details_invalid")
+			return
+		}
+		req.About = about
+	}
+	if req.Translations != nil {
+		texts, ok := content.CleanMasterTexts(req.Translations)
+		if !ok {
+			httpx.Error(w, r, http.StatusBadRequest, "translation_invalid")
+			return
+		}
+		req.Translations = texts
+	}
 	published := true
 	if req.IsPublished != nil {
 		published = *req.IsPublished
@@ -112,7 +150,7 @@ func (h *MasterHandler) PutProfile(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	tx, err := h.DB.Begin(ctx)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	defer tx.Rollback(ctx)
@@ -120,40 +158,56 @@ func (h *MasterHandler) PutProfile(w http.ResponseWriter, r *http.Request) {
 	var inserted bool
 	var id int64
 	err = tx.QueryRow(ctx, `
-		INSERT INTO masters (user_id, slug, display_name, bio, phone, address, locale, slot_step_min, is_published)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		INSERT INTO masters (user_id, slug, display_name, bio, phone, address, locale, slot_step_min, is_published, instagram,
+			about, translations)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, COALESCE($11::jsonb, '{}'), COALESCE($12::jsonb, '{}'))
 		ON CONFLICT (user_id) DO UPDATE SET
 			slug = EXCLUDED.slug, display_name = EXCLUDED.display_name, bio = EXCLUDED.bio,
+			about = COALESCE($11::jsonb, masters.about), translations = COALESCE($12::jsonb, masters.translations),
 			phone = EXCLUDED.phone, address = EXCLUDED.address, locale = EXCLUDED.locale,
+			instagram = EXCLUDED.instagram,
 			slot_step_min = EXCLUDED.slot_step_min, is_published = EXCLUDED.is_published,
 			updated_at = now()
 		RETURNING id, (xmax = 0)`,
 		middleware.UserID(r), req.Slug, req.DisplayName, strings.TrimSpace(req.Bio), req.Phone,
-		strings.TrimSpace(req.Address), req.Locale, req.SlotStepMin, published,
+		strings.TrimSpace(req.Address), req.Locale, req.SlotStepMin, published, req.Instagram, jsonOrNull(req.About),
+		jsonOrNull(req.Translations),
 	).Scan(&id, &inserted)
 	if pgCode(err) == pgUniqueViolation {
 		httpx.Error(w, r, http.StatusConflict, "slug_taken")
 		return
 	}
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	if inserted {
-		if _, err := tx.Exec(ctx, `INSERT INTO working_hours (master_id, weekday, start_time, end_time)
-			SELECT $1, d, '10:00', '19:00' FROM generate_series(1, 6) AS d`, id); err != nil {
-			httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		// A new master owns their business and is its one person on staff (ADR 0013).
+		if _, err := tx.Exec(ctx, `
+			WITH hours AS (
+				INSERT INTO working_hours (master_id, weekday, start_time, end_time)
+				SELECT $1, d, '10:00', '19:00' FROM generate_series(1, 6) AS d
+			), member AS (
+				INSERT INTO business_members (master_id, user_id, role) VALUES ($1, $2, 'owner')
+			)
+			INSERT INTO staff (master_id, user_id, display_name) VALUES ($1, $2, $3)`,
+			id, middleware.UserID(r), req.DisplayName); err != nil {
+			httpx.Internal(w, r, err)
 			return
 		}
+	} else if _, err := tx.Exec(ctx, `UPDATE staff SET display_name = $2 WHERE master_id = $1 AND user_id = $3`,
+		id, req.DisplayName, middleware.UserID(r)); err != nil {
+		httpx.Internal(w, r, err)
+		return
 	}
 	if err := tx.Commit(ctx); err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 
 	m, err := masterByUser(ctx, h.DB, middleware.UserID(r))
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	status := http.StatusOK
@@ -168,26 +222,41 @@ func (h *MasterHandler) PutProfile(w http.ResponseWriter, r *http.Request) {
 type serviceRequest struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
-	Price       int    `json:"price"`
-	DurationMin int    `json:"duration_min"`
-	IsActive    *bool  `json:"is_active"`
-	SortOrder   int    `json:"sort_order"`
+	// Details is left as it is when the request has none.
+	Details map[string]string `json:"details"`
+	// Translations are left as they are when the request has none.
+	Translations map[string]models.ServiceText `json:"translations"`
+	Price        int                           `json:"price"`
+	DurationMin  int                           `json:"duration_min"`
+	IsActive     *bool                         `json:"is_active"`
+	SortOrder    int                           `json:"sort_order"`
 }
 
-func (req *serviceRequest) validate(w http.ResponseWriter, r *http.Request) bool {
-	req.Name = strings.TrimSpace(req.Name)
-	req.Description = strings.TrimSpace(req.Description)
-	switch {
-	case req.Name == "":
-		httpx.Error(w, r, http.StatusBadRequest, "name_required")
-	case req.Price < 0 || req.Price > 10_000_000:
-		httpx.Error(w, r, http.StatusBadRequest, "price_invalid")
-	case req.DurationMin < 5 || req.DurationMin > 720:
-		httpx.Error(w, r, http.StatusBadRequest, "duration_invalid")
-	default:
-		return true
+func (req serviceRequest) input() catalog.Input {
+	return catalog.Input{
+		Name: req.Name, Description: req.Description, Details: req.Details, Translations: req.Translations,
+		Price: req.Price, DurationMin: req.DurationMin, IsActive: req.IsActive == nil || *req.IsActive, SortOrder: req.SortOrder,
 	}
-	return false
+}
+
+// catalogError answers with the error code for a catalog error.
+func catalogError(w http.ResponseWriter, r *http.Request, err error) {
+	switch {
+	case errors.Is(err, catalog.ErrNotFound):
+		httpx.Error(w, r, http.StatusNotFound, "service_not_found")
+	case errors.Is(err, catalog.ErrNameRequired):
+		httpx.Error(w, r, http.StatusBadRequest, "name_required")
+	case errors.Is(err, catalog.ErrPriceInvalid):
+		httpx.Error(w, r, http.StatusBadRequest, "price_invalid")
+	case errors.Is(err, catalog.ErrDurationInvalid):
+		httpx.Error(w, r, http.StatusBadRequest, "duration_invalid")
+	case errors.Is(err, catalog.ErrDetailsInvalid):
+		httpx.Error(w, r, http.StatusBadRequest, "details_invalid")
+	case errors.Is(err, catalog.ErrTranslationInvalid):
+		httpx.Error(w, r, http.StatusBadRequest, "translation_invalid")
+	default:
+		httpx.Internal(w, r, err)
+	}
 }
 
 func (h *MasterHandler) ListServices(w http.ResponseWriter, r *http.Request) {
@@ -195,9 +264,9 @@ func (h *MasterHandler) ListServices(w http.ResponseWriter, r *http.Request) {
 	if m == nil {
 		return
 	}
-	services, err := listServices(r.Context(), h.DB, m.ID, false)
+	services, err := h.Catalog.List(r.Context(), m.ID, false)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	httpx.JSON(w, http.StatusOK, services)
@@ -213,16 +282,9 @@ func (h *MasterHandler) CreateService(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, r, http.StatusBadRequest, "invalid_body")
 		return
 	}
-	if !req.validate(w, r) {
-		return
-	}
-	active := req.IsActive == nil || *req.IsActive
-	s, err := scanService(h.DB.QueryRow(r.Context(), `
-		INSERT INTO services (master_id, name, description, price, duration_min, is_active, sort_order)
-		VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING `+serviceCols,
-		m.ID, req.Name, req.Description, req.Price, req.DurationMin, active, req.SortOrder))
+	s, err := h.Catalog.Create(r.Context(), m.ID, req.input())
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		catalogError(w, r, err)
 		return
 	}
 	httpx.JSON(w, http.StatusCreated, s)
@@ -243,21 +305,9 @@ func (h *MasterHandler) UpdateService(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, r, http.StatusBadRequest, "invalid_body")
 		return
 	}
-	if !req.validate(w, r) {
-		return
-	}
-	active := req.IsActive == nil || *req.IsActive
-	s, err := scanService(h.DB.QueryRow(r.Context(), `
-		UPDATE services SET name = $3, description = $4, price = $5, duration_min = $6,
-			is_active = $7, sort_order = $8, updated_at = now()
-		WHERE id = $1 AND master_id = $2 RETURNING `+serviceCols,
-		id, m.ID, req.Name, req.Description, req.Price, req.DurationMin, active, req.SortOrder))
-	if errors.Is(err, pgx.ErrNoRows) {
-		httpx.Error(w, r, http.StatusNotFound, "service_not_found")
-		return
-	}
+	s, err := h.Catalog.Update(r.Context(), m.ID, id, req.input())
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		catalogError(w, r, err)
 		return
 	}
 	httpx.JSON(w, http.StatusOK, s)
@@ -270,13 +320,8 @@ func (h *MasterHandler) DeleteService(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	tag, err := h.DB.Exec(r.Context(), `DELETE FROM services WHERE id = $1 AND master_id = $2`, id, m.ID)
-	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
-		return
-	}
-	if tag.RowsAffected() == 0 {
-		httpx.Error(w, r, http.StatusNotFound, "service_not_found")
+	if err := h.Catalog.Delete(r.Context(), m.ID, id); err != nil {
+		catalogError(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -286,8 +331,18 @@ func (h *MasterHandler) DeleteService(w http.ResponseWriter, r *http.Request) {
 
 type scheduleResponse struct {
 	Timezone     string                `json:"timezone"`
+	Template     string                `json:"template"`
+	Cycle        *cycleJSON            `json:"cycle"`
 	WorkingHours []models.WorkingHours `json:"working_hours"`
 	TimeOff      []models.TimeOff      `json:"time_off"`
+}
+
+// cycleJSON is a shift pattern: On working days, then Off days off,
+// starting with a working day on Start (YYYY-MM-DD).
+type cycleJSON struct {
+	On    int    `json:"on"`
+	Off   int    `json:"off"`
+	Start string `json:"start"`
 }
 
 func (h *MasterHandler) GetSchedule(w http.ResponseWriter, r *http.Request) {
@@ -296,36 +351,31 @@ func (h *MasterHandler) GetSchedule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	hours, err := loadHours(ctx, h.DB, m.ID)
+	week, err := h.Schedule.Week(ctx, m.ID)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
-	resp := scheduleResponse{Timezone: m.Timezone, WorkingHours: []models.WorkingHours{}, TimeOff: []models.TimeOff{}}
-	for _, iv := range hours {
+	timeOff, err := h.Schedule.UpcomingTimeOff(ctx, m.ID)
+	if err != nil {
+		httpx.Internal(w, r, err)
+		return
+	}
+	resp := scheduleResponse{Timezone: m.Timezone, Template: week.Template,
+		WorkingHours: []models.WorkingHours{}, TimeOff: timeOff}
+	if c := week.Cycle; c.On > 0 {
+		resp.Cycle = &cycleJSON{On: c.On, Off: c.Off, Start: c.Start.Format(time.DateOnly)}
+	}
+	for _, iv := range week.Hours {
 		resp.WorkingHours = append(resp.WorkingHours, models.WorkingHours{
 			Weekday: iv.Weekday, Start: schedule.FormatHHMM(iv.StartMin), End: schedule.FormatHHMM(iv.EndMin),
 		})
 	}
-	rows, err := h.DB.Query(ctx, `SELECT id, starts_at, ends_at, reason FROM time_off
-		WHERE master_id = $1 AND ends_at > now() ORDER BY starts_at`, m.ID)
-	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
-		return
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var t models.TimeOff
-		if err := rows.Scan(&t.ID, &t.StartsAt, &t.EndsAt, &t.Reason); err != nil {
-			httpx.Error(w, r, http.StatusInternalServerError, "internal")
-			return
-		}
-		resp.TimeOff = append(resp.TimeOff, t)
-	}
 	httpx.JSON(w, http.StatusOK, resp)
 }
 
-// PutWorkingHours replaces the whole weekly schedule.
+// PutWorkingHours replaces the whole weekly schedule, the template it came
+// from and the shift cycle. Without a cycle every week follows the hours.
 func (h *MasterHandler) PutWorkingHours(w http.ResponseWriter, r *http.Request) {
 	m := h.current(w, r)
 	if m == nil {
@@ -333,12 +383,22 @@ func (h *MasterHandler) PutWorkingHours(w http.ResponseWriter, r *http.Request) 
 	}
 	var req struct {
 		WorkingHours []models.WorkingHours `json:"working_hours"`
+		Template     string                `json:"template"`
+		Cycle        *cycleJSON            `json:"cycle"`
 	}
 	if err := httpx.Decode(r, &req); err != nil {
 		httpx.Error(w, r, http.StatusBadRequest, "invalid_body")
 		return
 	}
-	var ivs []schedule.Interval
+	week := schedule.Week{Template: req.Template}
+	if c := req.Cycle; c != nil {
+		start, err := time.Parse(time.DateOnly, c.Start)
+		if err != nil {
+			httpx.Error(w, r, http.StatusBadRequest, "cycle_invalid")
+			return
+		}
+		week.Cycle = schedule.Cycle{On: c.On, Off: c.Off, Start: start}
+	}
 	for _, wh := range req.WorkingHours {
 		s, err1 := schedule.ParseHHMM(wh.Start)
 		e, err2 := schedule.ParseHHMM(wh.End)
@@ -346,37 +406,20 @@ func (h *MasterHandler) PutWorkingHours(w http.ResponseWriter, r *http.Request) 
 			httpx.Error(w, r, http.StatusBadRequest, "hours_invalid")
 			return
 		}
-		ivs = append(ivs, schedule.Interval{Weekday: wh.Weekday, StartMin: s, EndMin: e})
+		week.Hours = append(week.Hours, schedule.Interval{Weekday: wh.Weekday, StartMin: s, EndMin: e})
 	}
-	if err := schedule.ValidateWeek(ivs); err != nil {
+	switch err := h.Schedule.SetWeek(r.Context(), m.ID, week); {
+	case errors.Is(err, schedule.ErrTemplateInvalid):
+		httpx.Error(w, r, http.StatusBadRequest, "invalid_body")
+	case errors.Is(err, schedule.ErrCycleInvalid):
+		httpx.Error(w, r, http.StatusBadRequest, "cycle_invalid")
+	case errors.Is(err, schedule.ErrHoursInvalid):
 		httpx.Error(w, r, http.StatusBadRequest, "hours_invalid")
-		return
+	case err != nil:
+		httpx.Internal(w, r, err)
+	default:
+		h.GetSchedule(w, r)
 	}
-
-	ctx := r.Context()
-	tx, err := h.DB.Begin(ctx)
-	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
-		return
-	}
-	defer tx.Rollback(ctx)
-	if _, err := tx.Exec(ctx, `DELETE FROM working_hours WHERE master_id = $1`, m.ID); err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
-		return
-	}
-	for _, iv := range ivs {
-		if _, err := tx.Exec(ctx, `INSERT INTO working_hours (master_id, weekday, start_time, end_time)
-			VALUES ($1, $2, $3::time, $4::time)`,
-			m.ID, iv.Weekday, schedule.FormatHHMM(iv.StartMin), schedule.FormatHHMM(iv.EndMin)); err != nil {
-			httpx.Error(w, r, http.StatusInternalServerError, "internal")
-			return
-		}
-	}
-	if err := tx.Commit(ctx); err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
-		return
-	}
-	h.GetSchedule(w, r)
 }
 
 func (h *MasterHandler) CreateTimeOff(w http.ResponseWriter, r *http.Request) {
@@ -396,16 +439,17 @@ func (h *MasterHandler) CreateTimeOff(w http.ResponseWriter, r *http.Request) {
 	loc := masterLoc(m)
 	s, err1 := parseLocalTime(req.StartsAt, loc)
 	e, err2 := parseLocalTime(req.EndsAt, loc)
-	if err1 != nil || err2 != nil || !s.Before(e) {
+	if err1 != nil || err2 != nil {
 		httpx.Error(w, r, http.StatusBadRequest, "time_off_invalid")
 		return
 	}
-	var t models.TimeOff
-	err := h.DB.QueryRow(r.Context(), `INSERT INTO time_off (master_id, starts_at, ends_at, reason)
-		VALUES ($1, $2, $3, $4) RETURNING id, starts_at, ends_at, reason`,
-		m.ID, s, e, strings.TrimSpace(req.Reason)).Scan(&t.ID, &t.StartsAt, &t.EndsAt, &t.Reason)
+	t, err := h.Schedule.AddTimeOff(r.Context(), m.ID, models.TimeOff{StartsAt: s, EndsAt: e, Reason: req.Reason})
+	if errors.Is(err, schedule.ErrTimeOffInvalid) {
+		httpx.Error(w, r, http.StatusBadRequest, "time_off_invalid")
+		return
+	}
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	httpx.JSON(w, http.StatusCreated, t)
@@ -417,13 +461,13 @@ func (h *MasterHandler) DeleteTimeOff(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	tag, err := h.DB.Exec(r.Context(), `DELETE FROM time_off WHERE id = $1 AND master_id = $2`, id, m.ID)
-	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+	err := h.Schedule.DeleteTimeOff(r.Context(), m.ID, id)
+	if errors.Is(err, schedule.ErrNotFound) {
+		httpx.Error(w, r, http.StatusNotFound, "not_found")
 		return
 	}
-	if tag.RowsAffected() == 0 {
-		httpx.Error(w, r, http.StatusNotFound, "not_found")
+	if err != nil {
+		httpx.Internal(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -466,7 +510,7 @@ func (h *MasterHandler) ListBookings(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.DB.Query(r.Context(), `SELECT `+bookingCols+` FROM bookings
 		WHERE master_id = $1 AND starts_at >= $2 AND starts_at < $3 ORDER BY starts_at`, m.ID, from, to)
 	if err != nil {
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -474,7 +518,7 @@ func (h *MasterHandler) ListBookings(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		b, err := scanBooking(rows)
 		if err != nil {
-			httpx.Error(w, r, http.StatusInternalServerError, "internal")
+			httpx.Internal(w, r, err)
 			return
 		}
 		out = append(out, *b)
@@ -489,7 +533,8 @@ var masterStatuses = map[string]bool{
 	models.StatusNoShow:          true,
 }
 
-// UpdateBooking lets the master cancel a booking or mark how it went.
+// UpdateBooking lets the master cancel a booking or mark how it went; which
+// changes are allowed and when is decided in internal/booking.
 func (h *MasterHandler) UpdateBooking(w http.ResponseWriter, r *http.Request) {
 	m := h.current(w, r)
 	if m == nil {
@@ -497,26 +542,81 @@ func (h *MasterHandler) UpdateBooking(w http.ResponseWriter, r *http.Request) {
 	}
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	var req struct {
-		Status string `json:"status"`
+		Status  string `json:"status"`
+		Message string `json:"message"` // to the client, when the master cancels
 	}
 	if err := httpx.Decode(r, &req); err != nil {
 		httpx.Error(w, r, http.StatusBadRequest, "invalid_body")
 		return
 	}
+	req.Message = strings.TrimSpace(req.Message)
 	if !masterStatuses[req.Status] {
 		httpx.Error(w, r, http.StatusBadRequest, "status_invalid")
 		return
 	}
-	b, err := scanBooking(h.DB.QueryRow(r.Context(), `UPDATE bookings SET status = $3, updated_at = now()
-		WHERE id = $1 AND master_id = $2 RETURNING `+bookingCols, id, m.ID, req.Status))
+	if len([]rune(req.Message)) > maxMasterMessage {
+		httpx.Error(w, r, http.StatusBadRequest, "invalid_body")
+		return
+	}
+	b, from, err := h.Bookings.SetStatusByMaster(r.Context(), m.ID, id, booking.Status(req.Status), req.Message)
 	switch {
-	case errors.Is(err, pgx.ErrNoRows):
+	case errors.Is(err, booking.ErrNotFound):
 		httpx.Error(w, r, http.StatusNotFound, "booking_not_found")
-	case pgCode(err) == pgExclusionViolation:
+	case errors.Is(err, booking.ErrTransition):
+		httpx.Error(w, r, http.StatusConflict, "status_change_invalid")
+	case errors.Is(err, booking.ErrSlotTaken):
 		httpx.Error(w, r, http.StatusConflict, "slot_unavailable")
 	case err != nil:
-		httpx.Error(w, r, http.StatusInternalServerError, "internal")
+		httpx.Internal(w, r, err)
 	default:
+		if from != booking.CancelledMaster && b.Status == models.StatusCancelledMaster {
+			h.Notify.Notify(b.ID, evMasterCancel, time.Time{})
+		}
+		httpx.JSON(w, http.StatusOK, b)
+	}
+}
+
+const maxMasterMessage = 500
+
+// MoveBooking moves a confirmed booking to another time, for when the master
+// can't make it. The client sees the old time and the message on their
+// booking page until they accept the new time or pick another one.
+func (h *MasterHandler) MoveBooking(w http.ResponseWriter, r *http.Request) {
+	m := h.current(w, r)
+	if m == nil {
+		return
+	}
+	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	var req struct {
+		StartsAt string `json:"starts_at"` // local "YYYY-MM-DDTHH:MM"
+		Message  string `json:"message"`
+	}
+	if err := httpx.Decode(r, &req); err != nil {
+		httpx.Error(w, r, http.StatusBadRequest, "invalid_body")
+		return
+	}
+	req.Message = strings.TrimSpace(req.Message)
+	startsAt, err := parseLocalTime(req.StartsAt, masterLoc(m))
+	if err != nil {
+		httpx.Error(w, r, http.StatusBadRequest, "booking_time_invalid")
+		return
+	}
+	if len([]rune(req.Message)) > maxMasterMessage {
+		httpx.Error(w, r, http.StatusBadRequest, "invalid_body")
+		return
+	}
+	b, old, err := h.Bookings.MoveByMaster(r.Context(), m.ID, id, startsAt, req.Message)
+	switch {
+	case errors.Is(err, booking.ErrNotFound):
+		httpx.Error(w, r, http.StatusNotFound, "booking_not_found")
+	case errors.Is(err, booking.ErrTransition):
+		httpx.Error(w, r, http.StatusConflict, "booking_not_reschedulable")
+	case errors.Is(err, booking.ErrSlotTaken):
+		httpx.Error(w, r, http.StatusConflict, "slot_unavailable")
+	case err != nil:
+		httpx.Internal(w, r, err)
+	default:
+		h.Notify.Notify(b.ID, evMasterMoved, old)
 		httpx.JSON(w, http.StatusOK, b)
 	}
 }

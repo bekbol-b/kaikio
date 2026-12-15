@@ -1,6 +1,7 @@
 package schedule
 
 import (
+	"fmt"
 	"testing"
 	"time"
 )
@@ -123,6 +124,89 @@ func TestParseHHMM(t *testing.T) {
 	for _, s := range []string{"9:30", "25:00", "10:60", "ab:cd"} {
 		if _, err := ParseHHMM(s); err == nil {
 			t.Fatalf("%q should fail", s)
+		}
+	}
+}
+
+func TestDayLoad(t *testing.T) {
+	loc := bishkek
+	at := func(h, m int) time.Time { return time.Date(2026, 10, 26, h, m, 0, 0, loc) } // Monday
+	in := SlotsInput{
+		Date: at(12, 0),
+		Loc:  loc,
+		Hours: []Interval{
+			{Weekday: 1, StartMin: 14 * 60, EndMin: 19 * 60},
+			{Weekday: 1, StartMin: 10 * 60, EndMin: 13 * 60},
+			{Weekday: 2, StartMin: 10 * 60, EndMin: 19 * 60},
+		},
+		Busy: []Busy{
+			{at(11, 0), at(12, 0)},
+			{at(11, 30), at(12, 30)},                                // overlaps the one above
+			{at(12, 45), at(14, 30)},                                // crosses the lunch break
+			{at(8, 0), at(9, 0)},                                    // before opening
+			{time.Date(2026, 10, 25, 22, 0, 0, 0, loc), at(10, 15)}, // time off from the day before
+		},
+	}
+	open, busy := DayLoad(in)
+	wantOpen := []Span{{600, 780}, {840, 1140}}
+	wantBusy := []Span{{600, 615}, {660, 750}, {765, 780}, {840, 870}}
+	if fmt.Sprint(open) != fmt.Sprint(wantOpen) {
+		t.Errorf("open = %v, want %v", open, wantOpen)
+	}
+	if fmt.Sprint(busy) != fmt.Sprint(wantBusy) {
+		t.Errorf("busy = %v, want %v", busy, wantBusy)
+	}
+
+	in.Date = time.Date(2026, 10, 25, 12, 0, 0, 0, loc) // Sunday: day off
+	open, busy = DayLoad(in)
+	if len(open) != 0 || len(busy) != 0 {
+		t.Errorf("day off: open = %v, busy = %v", open, busy)
+	}
+}
+
+func TestCycleWorks(t *testing.T) {
+	// 2/2 from Monday the 26th: Mon, Tue work; Wed, Thu off; Fri, Sat work…
+	c := Cycle{On: 2, Off: 2, Start: time.Date(2026, 10, 26, 0, 0, 0, 0, time.UTC)}
+	tests := []struct {
+		day  int // of October 2026, or 32+ for November
+		want bool
+	}{
+		{22, true}, {23, true}, {24, false}, {25, false}, // the pattern also runs back from the start
+		{26, true}, {27, true}, {28, false}, {29, false}, {30, true}, {31, true},
+		{32, false}, {33, false}, {34, true},
+	}
+	for _, tt := range tests {
+		day := time.Date(2026, 10, tt.day, 15, 0, 0, 0, bishkek)
+		if got := c.Works(day); got != tt.want {
+			t.Errorf("%s: Works = %v, want %v", day.Format("Jan 2"), got, tt.want)
+		}
+	}
+	if !(Cycle{}).Works(at(28, 0, 0)) {
+		t.Error("the zero cycle must work every day")
+	}
+	// The calendar day in the master's zone counts, not the UTC one.
+	if !c.Works(time.Date(2026, 10, 27, 23, 30, 0, 0, bishkek)) {
+		t.Error("23:30 on a working day")
+	}
+}
+
+func TestSlotsFollowCycle(t *testing.T) {
+	in := base()
+	var week []Interval
+	for wd := 1; wd <= 7; wd++ {
+		week = append(week, Interval{Weekday: wd, StartMin: 10 * 60, EndMin: 12 * 60})
+	}
+	in.Hours = week
+	in.Cycle = Cycle{On: 2, Off: 2, Start: time.Date(2026, 10, 26, 0, 0, 0, 0, time.UTC)}
+
+	for day, want := range map[int]int{26: 3, 27: 3, 28: 0, 29: 0, 30: 3} {
+		in.Date = at(day, 12, 0)
+		if got := len(Slots(in)); got != want {
+			t.Errorf("Oct %d: %d slots, want %d", day, got, want)
+		}
+		open, _ := DayLoad(in)
+		if (len(open) > 0) != (want > 0) {
+			t.Errorf("Oct %d: open spans %v", day, open)
 		}
 	}
 }
