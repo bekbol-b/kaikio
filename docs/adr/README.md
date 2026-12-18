@@ -23,3 +23,4 @@
 | [0015](0015-accounts-telegram-login.md) | Аккаунты и вход в v2: только Telegram Login (OIDC) | Предложено |
 | [0016](0016-venue-own-acquiring.md) | Предоплата заказа через эквайринг заведения, первый провайдер Freedom Pay KG | Предложено |
 | [0017](0017-order-screen-and-notifications.md) | Экран заказов точки (опрос с подтверждением доставки) и уведомления через бота | Предложено |
+| [0018](0018-db-access-sqlc-pgx-goose.md) | Работа с Postgres в v2: sqlc, pgx/v5, миграции goose | Предложено |
