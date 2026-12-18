@@ -1,0 +1,71 @@
+name: kaikio
+
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-kikioki}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kikioki}
+      POSTGRES_DB: ${POSTGRES_DB:-kikioki}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kikioki}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: ./backend
+    restart: unless-stopped
+    # The API finishes requests and Telegram messages on SIGTERM (up to ~20 s).
+    stop_grace_period: 30s
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_PORT: ${APP_PORT:-8080}
+      JWT_SECRET: ${JWT_SECRET:-dev-secret-change-me}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:-kikioki}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kikioki}
+      POSTGRES_DB: ${POSTGRES_DB:-kikioki}
+      APP_URL: ${APP_URL:-https://app.kaikio.com}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      MAIL_FROM: ${MAIL_FROM:-Kaikio <noreply@kaikio.com>}
+      MAIL_REPLY_TO: ${MAIL_REPLY_TO:-}
+      PHOTOS_DIR: /data/photos
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      LOG_FORMAT: ${LOG_FORMAT:-text}
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    volumes:
+      - photos:/data/photos
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "3000:80" # landing
+      - "3001:81" # app
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN}
+    depends_on:
+      - app
+      - frontend
+
+volumes:
+  pgdata:
+  photos:

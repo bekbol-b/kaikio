@@ -5,21 +5,142 @@ on:
   push:
     branches: [main, stage]
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  docs:
-    name: Docs (relative links)
+  backend:
+    name: Backend (Go)
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: kaikio_test
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U test" --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
     steps:
       - uses: actions/checkout@v4
-      - name: Relative links in markdown point to existing files
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - run: go vet ./...
+      - name: golangci-lint (errcheck, layers of ADR 0011)
+        uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.15.0
+          working-directory: backend
+      - uses: sqlc-dev/setup-sqlc@v4
+        with:
+          sqlc-version: 1.31.1
+      - name: sqlc output matches the queries
         run: |
-          status=0
-          while IFS= read -r file; do
-            dir=$(dirname "$file")
-            grep -oE '\]\([^)#]+' "$file" | sed 's/^](//' | while IFS= read -r link; do
-              case "$link" in http*|mailto:*|../../tree/*) continue ;; esac
-              if [ ! -e "$dir/$link" ]; then echo "$file: битая ссылка $link"; echo x >> /tmp/broken; fi
-            done
-          done < <(git ls-files '*.md')
-          [ ! -s /tmp/broken ] || status=1
-          exit $status
+          sqlc generate
+          test -z "$(git status --porcelain -- internal/store/postgres/sqlcdb)" || (git status --porcelain -- internal/store/postgres/sqlcdb && exit 1)
+      - name: go test (unit + integration on Postgres)
+        run: go test -race -count=1 ./...
+        env:
+          KAIKIO_TEST_DATABASE_URL: postgres://test:test@localhost:5432/kaikio_test?sslmode=disable
+
+  frontend:
+    name: Frontend (typecheck + build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: frontend/web/dist
+          retention-days: 3
+
+  e2e:
+    name: E2E smoke (Playwright)
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: kaikio_e2e
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U test" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            frontend/web/package-lock.json
+            e2e/package-lock.json
+      - name: Start API
+        working-directory: backend
+        run: |
+          go build -o /tmp/server ./cmd/server
+          /tmp/server > /tmp/api.log 2>&1 &
+        env:
+          APP_PORT: 8080
+          JWT_SECRET: e2e-secret
+          POSTGRES_HOST: localhost
+          POSTGRES_PORT: 5432
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: kaikio_e2e
+      - name: Build and serve web app
+        working-directory: frontend/web
+        run: |
+          npm ci
+          npm run build
+          npx vite preview --port 4173 --strictPort > /tmp/web.log 2>&1 &
+      - name: Install Playwright
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Wait for servers
+        run: |
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:4173/health && exit 0
+            sleep 2
+          done
+          cat /tmp/api.log /tmp/web.log
+          exit 1
+      - name: Run Playwright
+        working-directory: e2e
+        run: npx playwright test
+        env:
+          CI: "true"
+      - if: failure()
+        run: cat /tmp/api.log /tmp/web.log
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: e2e/playwright-report
+          retention-days: 7

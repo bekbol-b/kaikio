@@ -1,0 +1,71 @@
+# Linters for the Go API. Run with `make lint`; CI runs the same config.
+# The depguard rules hold the layers of ADR 0011 (docs/adr/0011-backend-layers.md):
+# area packages know nothing about HTTP or Postgres, the HTTP layer nothing
+# about Postgres. They apply to the new packages; internal/handlers is the
+# old code that moves out one area at a time.
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  enable:
+    - bodyclose
+    - copyloopvar
+    - depguard
+    - errorlint
+    - misspell
+    - nilerr
+    - unconvert
+  settings:
+    errcheck:
+      exclude-functions:
+        # Deferred after Commit, where it only reports that the tx is closed.
+        - (github.com/jackc/pgx/v5.Tx).Rollback
+        # Writing a response: if it fails, the client is gone and there is
+        # nobody left to tell.
+        - (net/http.ResponseWriter).Write
+        - io.WriteString
+        - (*encoding/json.Encoder).Encode
+    depguard:
+      rules:
+        areas:
+          files:
+            - "**/internal/booking/**"
+            - "**/internal/catalog/**"
+            - "**/internal/content/**"
+            - "**/internal/schedule/**"
+            - "**/internal/account/**"
+            - "**/internal/client/**"
+            - "**/internal/review/**"
+            - "**/internal/chat/**"
+            - "**/internal/media/**"
+            - "**/internal/notify/**"
+          deny:
+            - pkg: net/http
+              desc: "area packages don't know about HTTP; map errors to codes in internal/http (ADR 0011)"
+            - pkg: github.com/jackc/pgx
+              desc: "SQL lives in internal/store/postgres behind the area's Repo interface (ADR 0011)"
+            - pkg: kaikio/internal/http
+              desc: "dependencies point inward: http -> area, never back (ADR 0011)"
+            - pkg: kaikio/internal/store
+              desc: "areas depend on their own Repo interface, not on its implementation (ADR 0011)"
+        transport:
+          files:
+            - "**/internal/http/**"
+          deny:
+            - pkg: github.com/jackc/pgx
+              desc: "no SQL in handlers: call the area's service (ADR 0011)"
+            - pkg: kaikio/internal/store
+              desc: "handlers call services, not the store (ADR 0011)"
+  exclusions:
+    presets:
+      - std-error-handling
+    rules:
+      # Tests read the body and close it in helpers bodyclose can't follow.
+      - path: _test\.go
+        linters: [bodyclose]
+
+formatters:
+  enable:
+    - gofmt

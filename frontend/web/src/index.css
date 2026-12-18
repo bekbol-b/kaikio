@@ -1,0 +1,136 @@
+@import "tailwindcss";
+
+/* Style "Г3, clean grotesque": light type, grey surfaces, no borders,
+   yellow only on the main button and on what is selected. */
+@theme {
+  --font-sans: "Onest", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --color-ink: #151515;
+  --color-body: #4f4f4f;
+  --color-muted: #6a6a6a;
+  --color-faint: #8a8a8a;
+  --color-ghost: #b5b5b5;
+  --color-surface: #f6f6f4;
+  --color-chip: #f3f3f1;
+  --color-line: #ececea;
+  --color-accent: #ffe14d;
+  --color-accent-soft: #ffe14d66;
+  /* Review stars: the accent is too pale for small shapes on white. */
+  --color-star: #f2b705;
+  --color-ok: #2e9e5b;
+  --color-danger: #c0392b;
+  --color-paper: #ffffff;
+  --color-hatch-a: #d6d6d2;
+  --color-hatch-b: #e6e6e2;
+}
+
+/* Dark theme: follows the system unless the user picked one (data-theme on
+   <html>, see theme.ts). Yellow stays the same, so anything sitting on it
+   switches back to the light tokens below. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-ink: #f2f2f0;
+    --color-body: #c9c9c6;
+    --color-muted: #9d9d99;
+    --color-faint: #85857f;
+    --color-ghost: #5a5a57;
+    --color-surface: #1c1c1b;
+    --color-chip: #252524;
+    --color-line: #31312f;
+    --color-accent-soft: #ffe14d2e;
+    --color-ok: #4cc27f;
+    --color-danger: #ef6b5b;
+    --color-paper: #121212;
+    --color-hatch-a: #3a3a37;
+    --color-hatch-b: #2a2a28;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-ink: #f2f2f0;
+  --color-body: #c9c9c6;
+  --color-muted: #9d9d99;
+  --color-faint: #85857f;
+  --color-ghost: #5a5a57;
+  --color-surface: #1c1c1b;
+  --color-chip: #252524;
+  --color-line: #31312f;
+  --color-accent-soft: #ffe14d2e;
+  --color-ok: #4cc27f;
+  --color-danger: #ef6b5b;
+  --color-paper: #121212;
+  --color-hatch-a: #3a3a37;
+  --color-hatch-b: #2a2a28;
+}
+.bg-accent:not(:disabled) {
+  --color-ink: #151515;
+  --color-body: #4f4f4f;
+  --color-muted: #5c5a4c;
+  --color-faint: #6f6c5c;
+  --color-surface: #f6f6f4;
+  --color-chip: #f3f3f1;
+  --color-line: #ececea;
+  --color-paper: #ffffff;
+  color: var(--color-ink);
+}
+
+html {
+  color-scheme: light;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-weight: 400;
+}
+
+/* Headlines are big and thin. */
+.display {
+  font-weight: 300;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+/* Horizontal chip rows that bleed to the screen edge: the last chip fades
+   out instead of being cut, and there is room after it when scrolled. */
+.scroll-x {
+  scroll-padding-inline: 20px;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 12px, #000 calc(100% - 36px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 12px, #000 calc(100% - 36px), transparent 100%);
+}
+.scroll-x::after {
+  content: "";
+  flex: 0 0 8px;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.pb-safe {
+  padding-bottom: max(14px, env(safe-area-inset-bottom));
+}
+
+/* Small grey link pill: Instagram, 2GIS, Call. */
+.pill {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 19px;
+  background: var(--color-chip);
+  font-size: 14px;
+  white-space: nowrap;
+}
+a.pill:hover {
+  background: var(--color-line);
+}
